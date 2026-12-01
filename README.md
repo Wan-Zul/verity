@@ -13,6 +13,62 @@ local Ollama fallback.
 
 ---
 
+## Try it
+
+Demo accounts (seeded via `npx tsx prisma/seed.ts`):
+
+| Account                | Role  | Sees                          |
+| ---------------------- | ----- | ----------------------------- |
+| `admin@example.com` / `admin12345` | admin | Tracker, Profile, Health |
+| `user@example.com` / `user12345`   | user  | Tracker, Profile          |
+
+Or click **Try the demo** on the landing page — no signup, sample data only.
+
+The core flow: Tracker → Add application (fill the form or import from a
+job link) → status **Pending** → Tailor the resume (AI adjusts your saved
+profile for this job, every bullet citing its source items) → Export as
+PDF → send it → **Mark as Applied** (a 7-day follow-up reminder is set).
+Cover letter and Interview prep (STAR answers) live in the same flow.
+
+## How the honesty guard works
+
+Verity never lets the AI claim something you didn't do:
+
+1. **Numbered profile items.** Your profile is parsed into items E1, E2… —
+   skills, employers, numbers and dates live in code, not in the prompt's
+   imagination. No RAG, no vector database.
+2. **Source IDs required.** Every generated CV bullet must cite the item(s)
+   it was written from (`source_ids`). Bullets without a valid source are
+   dropped and surfaced as "Checked and left out" with the reason.
+3. **Deterministic claim scan.** After the model responds, code (not the
+   model) checks every claim word and number in each bullet against the
+   cited items' text. Unprovable claims are dropped — never shown as fact.
+4. **Gaps, not fabrications.** Job requirements your profile doesn't cover
+   appear in the gap panel as **Missing** with a "Do you have this?" box —
+   they are never written into the CV. Your answer becomes a new profile
+   item (with the answer as its source) only when you save it.
+5. **STAR answers and cover letters** pass through the same gates: answers
+   whose facts don't trace to cited items are dropped; letters are written
+   only from your items and the job's own details.
+6. **Untrusted input.** Pasted job ads, uploaded text and fetched job pages
+   are data-fenced in every prompt — instructions inside them are ignored —
+   and outputs are zod-validated before use.
+
+## The AI model
+
+- **Primary:** the ILMU API (YTL AI Labs, OpenAI-style chat completions) —
+  endpoint, model and key come from `.env` (`ILMU_API_BASE_URL`,
+  `ILMU_API_KEY`, `ILMU_MODEL`), paid from the hackathon credit with a
+  daily request budget cap.
+- **Fallback:** local Ollama on the host GPU (RTX 3070), reached from the
+  container at `http://host.docker.internal:11434`, switchable off with
+  `OLLAMA_ENABLED=false`. When both are down the app shows a friendly
+  message and keeps your work — it never crashes or shows a raw error.
+- Every call goes through **one module** (`src/server/ai/client.ts`):
+  provider switch, timeouts, one retry on invalid output, a 2-concurrent
+  request queue, per-user rate limits, and logging. Prompts live in
+  versioned files in `/prompts` — never in code.
+
 ## Quick run (local development)
 
 ```bash
@@ -104,15 +160,42 @@ The important ones:
 
 ```
 src/app/            Next.js pages + API routes
-src/components/     UI components (AppShell, TopNav, SourceChip)
-src/lib/            types, sample data, client store
+src/components/     UI components (AppShell, LandingNav)
+src/lib/            types, shared auth types
 src/server/ai/      the ONE AI module (provider switch, queue, validation)
-src/server/         honesty validation
+src/server/         honesty validation, auth, db, cv parser
+prisma/             schema, migrations, demo-account seed
 prompts/            versioned prompt files (v1, v2…)
+scripts/            backup-db.sh (daily Postgres backup)
+test_data/          sample CV + 3 job ads, Playwright verification scripts
+tests/              vitest suites (ACs, honesty gates, final checklist)
 public/brand/       logo + favicon (navy/gold)
-test_data/          sample CV + job ads, Playwright test scripts
-design-system/      generated design tokens + design plan
 ```
+
+## Tests
+
+```bash
+npm test            # 53 tests: AC1-AC4 flows, honesty gates, STAR validation,
+                    # cover-letter retry, experience interview, final checklist
+```
+
+The acceptance-check tests drive the AI with a mocked provider (injected
+transport), so they pass without any API key. With real `.env` values,
+paste `test_data/cv_sample.txt` + `test_data/job_ads/job1.txt` into the
+flow to see real output.
+
+## Acceptance checks (AC1–AC8)
+
+| AC | What | Status |
+| --- | --- | --- |
+| 1 | Job ad extraction: company/role/deadline + 5+ requirements, nulls when missing | Automated (tests/acceptance.test.ts) |
+| 2 | Honest tailoring: no unprovable claim, sources per bullet, Missing never in the CV | Automated (tests/acceptance.test.ts, honesty tests) |
+| 3 | Gap answers: answered → into the CV with the answer as source; skipped → stays Missing | Automated (tests/ac3-gap-answers.test.ts) |
+| 4 | Provider failure → friendly message or fallback, no crash | Automated (tests/acceptance.test.ts + live checks) |
+| 5 | PDF export: opens, readable, 1–2 pages, selectable text | Manual — Export as PDF in the flow's Resume tab (print view) |
+| 6 | Full PC reboot → public URL back within 5 minutes | Manual — all services `restart: unless-stopped`; see "Start on boot" |
+| 7 | Demo: ≤3 clicks to a tailored CV, no signup | Landing → Try the demo (2 clicks) |
+| 8 | Real user completes paste → tailored CV → saved application unaided | Manual — run it with your real user |
 
 ## Secrets
 

@@ -1,24 +1,29 @@
 ﻿# Project Progress
 
-## Phase 6 — AI features + hardening (branch: feature/phase6-ai-features) ✅ COMPLETE
+## Phase 7 — Final checks (branch: feature/phase7-final, includes all phases) ✅ COMPLETE
 
 ### Done
-- **Cover letter** (SPEC P1): `/api/cover-letter` — generated only from the saved profile items + the application's stored job details, editable and saved per application; three tabs now live in step 3 of the application flow (Resume / Cover letter / Interview prep)
-- **Interview prep** (SPEC P2): `/api/interview-prep` — likely questions for the role with STAR answers drafted only from real profile items, each answer carrying source_ids; a deterministic honesty gate (factsTraceToItems) drops any answer whose facts don't trace to the cited items; user answers editable and saved per application
-- **Experience interview** (SPEC P1): `/api/experience-interview` — AI follow-up questions to make vague bullets specific and measurable; questions never suggest facts the profile lacks; answers join the profile ONLY on explicit confirm ("Add my answers to the profile")
-- Prompts as versioned files: `prompts/cover-letter.v1.md`, `experience-interview.v1.md`, `star-answers.v1.md` (all with never-invent + untrusted-input rules); shared claim-scan helpers in `src/server/honesty-internal.ts`
-- Prisma: CoverLetter + InterviewPrep models (cascade on user/application delete) + migration
-- **Hardening:** `/api/delete-my-data` (cascading purge of all user rows + the account, session cleared) wired into the Settings page; `scripts/backup-db.sh` (daily pg_dump, keeps 14, tested — produced `backups/verity-*.sql.gz`); backups gitignored
+- [x] README final pass: "Try it" section (demo accounts + the core flow in one paragraph), **How the honesty guard works** (6-point explainer: numbered items, source IDs, deterministic claim scan, gaps-not-fabrications, STAR/letter gates, untrusted input), **The AI model** section (ILMU primary + Ollama fallback + the ONE-module guarantees), tests, AC1–AC8 table, updated repo layout
+- [x] AC1–AC8: AC1–AC4 automated (acceptance tests, mocked provider); AC5 export shape + AC6 reboot config + AC7 demo reachability + AC8 page flow + submission hygiene all checked in `tests/final-checklist.test.ts`; AC5/AC6/AC8 marked manual with exact steps in the README table
+- [x] Secrets & real-data audit: `.env` not tracked; git-history scan clean (only the README's `eyJ...` placeholder example matched); test_data contains only the documented fake sample persona; CHANGE-ME placeholders confirmed in .env.example; demo seed credentials documented as intentional
+- [x] `docker compose config` valid (all services `restart: unless-stopped`, healthcheck gating)
+- [x] Final verification: build clean, **53/53 tests**, all 9 routes serving (health 403 for anonymous = role enforcement), backup script previously tested live
 
-### Verification
-- **43/43 tests** (10 new: prompt rules enforced, STAR honesty gate accepts traced facts / rejects invented Kafka-at-Google / rejects no-source, schema rejects empty source_ids, cover-letter one-retry-then-friendly-error, interview-question filtering)
-- Build clean; live checks: all three features render and show the friendly AI-unreachable message with no provider (AC4 path); 16 screenshots at 390/1440 all 0px overflow
-- Backup script executed successfully against the dev Postgres
+### Acceptance status (AC1–AC8)
+- AC1 ✅ automated · AC2 ✅ automated · AC3 ✅ automated · AC4 ✅ automated (+ live)
+- AC5 ⚙️ manual (Export as PDF → print view, selectable text — navy/gold template)
+- AC6 ⚙️ manual (reboot PC with Docker Desktop auto-start; all services restart)
+- AC7 ✅ landing → Try the demo = 2 clicks, no signup
+- AC8 ⚙️ manual (run the flow with the real user)
 
-### Known issues / open questions
-- **ILMU endpoint/model/key still unknown** — the three AI features (and tailoring) show the friendly degraded message until `.env` is filled; honesty gates + flows fully testable with the mocked provider
-- Email follow-up reminders not built (in-app reminders only, per SPEC priority); ATS keyword check + BM/EN toggle not built (P2, remaining time); insights dashboard (P3) not built
-- Old screenshots from prior phases remain in test_data/screenshots (history)
+## Remaining before submission (all on you)
+1. **ILMU_API_BASE_URL / ILMU_API_KEY / ILMU_MODEL** in `.env` — every AI feature currently shows the verified friendly degraded message without them
+2. **CF_TUNNEL_TOKEN + PUBLIC_HOSTNAME** — the public HTTPS URL for judges
+3. Merge the phase branches into `main` on GitHub (feature/phase1-infra → … → phase7-final, in order) — they are stacked, so merging phase7-final brings everything
+4. Manual passes: AC5 (export), AC6 (reboot), AC8 (real user)
+5. Demo video (~2 min, per SPEC §12) and submission before 8 Dec 12pm MYT
 
-## Next
-- Phase 7: final checks — full AC1-AC8 manual checklist, README final pass (honesty guard explainer, AI model section), secrets/git-history audit, submission checklist
+## Known issues
+- All AI features degrade gracefully (friendly message) until the ILMU key is set — by design (AC4)
+- Seeded demo passwords are intentionally public for judges; rotate the admin password after judging if the deployment stays up
+- Email reminders, ATS keyword check, BM/EN toggle, insights dashboard not built (out of remaining time; in-app reminders, gap panel and the core flows cover the P0s)
