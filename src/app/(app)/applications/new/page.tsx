@@ -103,6 +103,23 @@ function NewApplicationInner() {
   const [markingApplied, setMarkingApplied] = useState(false);
   const [markedApplied, setMarkedApplied] = useState(false);
 
+  // Step-3 tabs: resume | cover letter | interview prep
+  const [tab, setTab] = useState<"resume" | "letter" | "prep">("resume");
+  const [letter, setLetter] = useState<string | null>(null);
+  const [letterLoading, setLetterLoading] = useState(false);
+  const [letterError, setLetterError] = useState<string | null>(null);
+  const [letterSaved, setLetterSaved] = useState(false);
+  const [prepQuestions, setPrepQuestions] = useState<
+    {
+      question: string;
+      freeAnswer?: string;
+      answer?: { situation: string; task: string; action: string; result: string; source_ids: string[] };
+    }[]
+  >([]);
+  const [prepLoading, setPrepLoading] = useState(false);
+  const [prepError, setPrepError] = useState<string | null>(null);
+  const [prepSaved, setPrepSaved] = useState(false);
+
   // Tracker entry: load the application for ?job=<id>
   useEffect(() => {
     if (!jobIdParam) return;
@@ -243,6 +260,82 @@ function NewApplicationInner() {
       setTailorError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
       setMarkingApplied(false);
+    }
+  }
+
+  async function generateLetter() {
+    if (!appId) return;
+    setLetterLoading(true);
+    setLetterError(null);
+    try {
+      const res = await fetch("/api/cover-letter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: appId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't write the letter.");
+      setLetter(data.text);
+    } catch (e) {
+      setLetterError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setLetterLoading(false);
+    }
+  }
+
+  async function saveLetter() {
+    if (!appId || letter === null) return;
+    setLetterLoading(true);
+    try {
+      const res = await fetch("/api/cover-letter", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: appId, text: letter }),
+      });
+      if (!res.ok) throw new Error("Couldn't save.");
+      setLetterSaved(true);
+    } catch (e) {
+      setLetterError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setLetterLoading(false);
+    }
+  }
+
+  async function generatePrep() {
+    if (!appId) return;
+    setPrepLoading(true);
+    setPrepError(null);
+    try {
+      const res = await fetch("/api/interview-prep", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: appId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't prepare questions.");
+      setPrepQuestions(data.questions ?? []);
+    } catch (e) {
+      setPrepError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setPrepLoading(false);
+    }
+  }
+
+  async function savePrep() {
+    if (!appId) return;
+    setPrepLoading(true);
+    try {
+      const res = await fetch("/api/interview-prep", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: appId, questions: prepQuestions }),
+      });
+      if (!res.ok) throw new Error("Couldn't save.");
+      setPrepSaved(true);
+    } catch (e) {
+      setPrepError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setPrepLoading(false);
     }
   }
 
@@ -429,9 +522,28 @@ function NewApplicationInner() {
         </section>
       )}
 
-      {/* STEP 3 — tailor */}
+      {/* STEP 3 — tailor (resume / cover letter / interview prep) */}
       {step === "tailor" && (
-        <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-6 items-start">
+        <>
+        <div role="tablist" aria-label="Application tools" className="mt-6 flex flex-wrap gap-2">
+          {([
+            ["resume", "Resume"],
+            ["letter", "Cover letter"],
+            ["prep", "Interview prep"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={tab === key ? "bg-primary/10 text-primary px-4 py-2 rounded-lg font-semibold text-base cursor-pointer" : "text-foreground hover:bg-muted px-4 py-2 rounded-lg font-semibold text-base cursor-pointer"}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={tab === "resume" ? "mt-6 grid lg:grid-cols-[1fr_380px] gap-6 items-start" : "hidden"}>
           <section aria-label="Tailored resume">
             {tailorError && (
               <p role="alert" className="mb-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
@@ -618,6 +730,149 @@ function NewApplicationInner() {
             </aside>
           )}
         </div>
+
+        {/* COVER LETTER TAB */}
+        <div className={tab === "letter" ? "mt-6" : "hidden"}>
+          <section aria-label="Cover letter" className="card-surface p-6">
+            <h2 className="text-lg font-bold text-foreground">Cover letter</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Written only from your saved profile and this job&rsquo;s details —
+              nothing invented.
+            </p>
+            {letterError && (
+              <p role="alert" className="mt-3 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground text-sm">
+                {letterError}
+              </p>
+            )}
+            {letter === null ? (
+              <button
+                type="button"
+                className="btn-primary mt-4 inline-flex items-center gap-2"
+                onClick={generateLetter}
+                disabled={letterLoading}
+              >
+                {letterLoading ? "Writing…" : "Write my cover letter"}
+              </button>
+            ) : (
+              <>
+                <label htmlFor="letter" className="block font-semibold text-foreground mt-4 mb-2">
+                  Edit before saving
+                </label>
+                <textarea
+                  id="letter"
+                  name="letter"
+                  aria-label="Cover letter text"
+                  className="field-input min-h-72 text-base"
+                  value={letter}
+                  onChange={(e) => { setLetter(e.target.value); setLetterSaved(false); }}
+                />
+                <div className="mt-4 flex flex-col sm:flex-row gap-4">
+                  <button
+                    type="button"
+                    className="btn-primary inline-flex items-center gap-2"
+                    onClick={saveLetter}
+                    disabled={letterLoading}
+                  >
+                    {letterLoading ? "Saving…" : letterSaved ? "Saved" : "Save letter"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={generateLetter}
+                    disabled={letterLoading}
+                  >
+                    Rewrite
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+
+        {/* INTERVIEW PREP TAB */}
+        <div className={tab === "prep" ? "mt-6" : "hidden"}>
+          <section aria-label="Interview prep" className="card-surface p-6">
+            <h2 className="text-lg font-bold text-foreground">Interview prep</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Likely questions with STAR answers drafted only from your real
+              experience — edit anything before saving.
+            </p>
+            {prepError && (
+              <p role="alert" className="mt-3 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground text-sm">
+                {prepError}
+              </p>
+            )}
+            {prepQuestions.length === 0 ? (
+              <button
+                type="button"
+                className="btn-primary mt-4 inline-flex items-center gap-2"
+                onClick={generatePrep}
+                disabled={prepLoading}
+              >
+                {prepLoading ? "Preparing…" : "Prepare interview questions"}
+              </button>
+            ) : (
+              <>
+                <ul className="mt-4 space-y-4">
+                  {prepQuestions.map((q, i) => (
+                    <li key={i} className="border-l-4 border-primary pl-4">
+                      <p className="font-semibold text-foreground">{q.question}</p>
+                      {q.answer && (
+                        <dl className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                          <div><dt className="font-semibold text-foreground">Situation</dt><dd className="text-muted-foreground">{q.answer.situation}</dd></div>
+                          <div><dt className="font-semibold text-foreground">Task</dt><dd className="text-muted-foreground">{q.answer.task}</dd></div>
+                          <div><dt className="font-semibold text-foreground">Action</dt><dd className="text-muted-foreground">{q.answer.action}</dd></div>
+                          <div><dt className="font-semibold text-foreground">Result</dt><dd className="text-muted-foreground">{q.answer.result}</dd></div>
+                        </dl>
+                      )}
+                      {q.answer && q.answer.source_ids.length > 0 && (
+                        <p className="mt-2 text-sm font-semibold text-primary">
+                          Sources: {itemLabel(q.answer.source_ids)}
+                        </p>
+                      )}
+                      <label htmlFor={"prep-" + i} className="block text-sm font-semibold text-foreground mt-3">
+                        Your answer (edit and make it yours)
+                      </label>
+                      <textarea
+                        id={"prep-" + i}
+                        name={"prep-" + i}
+                        aria-label="Your answer"
+                        className="field-input mt-2 min-h-24 text-base"
+                        placeholder="Write or paste your answer…"
+                        value={q.freeAnswer ?? ""}
+                        onChange={(e) => {
+                          setPrepQuestions((qs) =>
+                            qs.map((x, xi) => (xi === i ? { ...x, freeAnswer: e.target.value } : x))
+                          );
+                          setPrepSaved(false);
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-col sm:flex-row gap-4">
+                  <button
+                    type="button"
+                    className="btn-primary inline-flex items-center gap-2"
+                    onClick={savePrep}
+                    disabled={prepLoading}
+                  >
+                    {prepLoading ? "Saving…" : prepSaved ? "Saved" : "Save my answers"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={generatePrep}
+                    disabled={prepLoading}
+                  >
+                    Regenerate
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+        </>
       )}
     </div>
   );

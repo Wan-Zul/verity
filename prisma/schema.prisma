@@ -26,6 +26,8 @@ model User {
   items      ProfileItem[]
   applications Application[]
   aiLogs     AIRequestLog[]
+  coverLetters CoverLetter[]
+  interviewPreps InterviewPrep[]
 }
 
 model Session {
@@ -89,6 +91,9 @@ model Application {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  coverLetters   CoverLetter[]
+  interviewPreps InterviewPrep[]
+
   @@index([userId])
 }
 
@@ -107,4 +112,33 @@ model AIRequestLog {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, at])
+}
+
+model CoverLetter {
+  id            String   @id @default(cuid())
+  userId        String
+  applicationId String
+  text          String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId])
+}
+
+model InterviewPrep {
+  id            String   @id @default(cuid())
+  userId        String
+  applicationId String
+  // One row per application: the full Q&A set as structured JSON.
+  questions     Json // [{ question, answer, sourceIds[] }]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId])
 }

@@ -40,11 +40,14 @@ export default function SettingsPage() {
             <div className="mt-3 flex flex-wrap gap-3">
               <button
                 type="button"
-                className="bg-destructive text-on-destructive font-semibold rounded-lg px-6 py-3 transition-opacity duration-200 cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => {
-                  ["verity-session", "verity-applications", "verity-draft-cv", "verity-profile", "verity-age", "verity-sidebar"].forEach(
-                    (k) => window.localStorage.removeItem(k)
-                  );
+                className="bg-warning text-white font-semibold rounded-lg px-6 py-3 transition-opacity duration-200 cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={async () => {
+                  const res = await fetch("/api/delete-my-data", { method: "POST" });
+                  if (!res.ok) {
+                    window.alert("Couldn't delete your data — log in and try again.");
+                    return;
+                  }
+                  ["verity-sidebar"].forEach((k) => window.localStorage.removeItem(k));
                   window.location.href = "/";
                 }}
               >
@@ -57,7 +60,7 @@ export default function SettingsPage() {
           ) : (
             <button
               type="button"
-              className="btn-secondary !border-destructive !text-destructive mt-3"
+              className="btn-secondary !border-warning !text-warning mt-3"
               onClick={() => setConfirming(true)}
             >
               Delete all my data
