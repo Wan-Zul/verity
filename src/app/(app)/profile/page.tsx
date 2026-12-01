@@ -63,7 +63,7 @@ export default function ProfilePage() {
       <section className="card-surface p-6 mt-6" aria-label="Profile header">
         <div className="flex flex-col sm:flex-row sm:items-center gap-6">
           <div
-            className="w-20 h-20 rounded-full bg-primary/15 text-[#0F766E] flex items-center justify-center text-2xl font-bold shrink-0 border-2 border-primary/30"
+            className="w-20 h-20 rounded-full bg-primary/15 text-primary flex items-center justify-center text-2xl font-bold shrink-0 border-2 border-primary/30"
             aria-hidden="true"
           >
             {initials(profile.name)}
@@ -169,7 +169,7 @@ export default function ProfilePage() {
                   </ul>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {i.skills.map((s) => (
-                      <span key={s} className="chip chip-teal">
+                      <span key={s} className="chip chip-navy">
                         {s}
                       </span>
                     ))}

@@ -1,24 +1,34 @@
-import { aiStatus } from "@/server/ai/client";
-
-export const metadata = { title: "Health — Verity" };
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
+interface Probe {
+  service: string;
+  status: "up" | "down" | "not-configured";
+  detail: string;
+}
+
+async function getProbes(baseUrl: string): Promise<Probe[]> {
+  try {
+    const res = await fetch(`${baseUrl}/api/health`, { cache: "no-store" });
+    const data = await res.json();
+    return data.probes ?? [];
+  } catch {
+    return [{ service: "api", status: "down", detail: "health endpoint unreachable" }];
+  }
+}
+
+const statusIcon: Record<string, { label: string; cls: string }> = {
+  up: { label: "Running", cls: "text-primary" },
+  down: { label: "Down", cls: "text-warning" },
+  "not-configured": { label: "Not configured", cls: "text-muted-foreground" },
+};
+
 export default async function HealthPage() {
-  const s = aiStatus();
-  const rows: { service: string; detail: string; state: "up" | "down" }[] = [
-    { service: "Web app", detail: "running", state: "up" },
-    {
-      service: "AI provider (primary)",
-      detail: s.ilmuConfigured ? `Ilmu Chat API, model ${s.ilmuModel}` : "Not configured (add ILMU_API_KEY to .env)",
-      state: s.ilmuConfigured ? "up" : "down",
-    },
-    {
-      service: "AI provider (fallback)",
-      detail: `Ollama at ${s.ollamaUrl}, model ${s.ollamaModel}`,
-      state: s.ollamaConfigured ? "up" : "down",
-    },
-  ];
+  const h = headers();
+  const host = h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  const probes = await getProbes(`${proto}://${host}`);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
@@ -33,48 +43,41 @@ export default async function HealthPage() {
               Service
             </th>
             <th scope="col" className="px-4 sm:px-6 py-3 font-bold text-foreground">
-              Detail
+              Status
             </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
-            <tr key={r.service} className="border-b border-border last:border-0">
-              <td className="px-4 sm:px-6 py-4 text-foreground font-semibold align-top break-words">
-                {r.service}
-              </td>
-              <td className="px-4 sm:px-6 py-4 align-top">
-                <span className="inline-flex items-start gap-2 text-foreground max-w-full">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-block w-3 h-3 mt-1.5 rounded-full shrink-0 ${
-                      r.state === "up" ? "bg-primary" : "bg-accent"
-                    }`}
-                  />
-                  <span className="tabular break-words min-w-0">{r.detail}</span>
-                </span>
-                <span className="sr-only">
-                  {r.state === "up" ? "running" : "not available"}
-                </span>
-              </td>
-            </tr>
-          ))}
-          <tr className="border-b border-border last:border-0">
-            <td className="px-4 sm:px-6 py-4 text-foreground font-semibold align-top">
-              AI budget
-            </td>
-            <td className="px-4 sm:px-6 py-4 text-foreground tabular align-top">
-              {s.ilmuUsedToday} of {s.dailyBudget} Ilmu requests used today
-            </td>
-          </tr>
-          <tr>
-            <td className="px-4 sm:px-6 py-4 text-foreground font-semibold align-top">
-              AI queue
-            </td>
-            <td className="px-4 sm:px-6 py-4 text-foreground tabular align-top">
-              {s.queueActive} active (max 2 concurrent)
-            </td>
-          </tr>
+          {probes.map((p) => {
+            const meta = statusIcon[p.status] ?? statusIcon.down;
+            return (
+              <tr key={p.service} className="border-b border-border last:border-0">
+                <td className="px-4 sm:px-6 py-4 text-foreground font-semibold align-top break-words">
+                  {p.service}
+                </td>
+                <td className="px-4 sm:px-6 py-4 align-top">
+                  <span className="inline-flex items-start gap-2 text-foreground max-w-full">
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block w-3 h-3 mt-1.5 rounded-full shrink-0 ${
+                        p.status === "up"
+                          ? "bg-primary"
+                          : p.status === "down"
+                            ? "bg-warning"
+                            : "bg-muted-foreground/40"
+                      }`}
+                    />
+                    <span className="min-w-0">
+                      <span className={`font-semibold ${meta.cls}`}>{meta.label}</span>
+                      <span className="block text-sm text-muted-foreground break-words tabular">
+                        {p.detail}
+                      </span>
+                    </span>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

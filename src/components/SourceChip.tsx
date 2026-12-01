@@ -1,7 +1,7 @@
 export function SourceChip({ label }: { label: string }) {
   return (
     <span
-      className="chip chip-teal"
+      className="chip chip-navy"
       title={`From your profile: ${label}`}
       aria-label={`Source: ${label}`}
     >

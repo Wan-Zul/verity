@@ -1,8 +1,52 @@
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Verity design tokens — the ONLY place raw colour values exist.
+ * Brand: elegant, simple, trustworthy, calm, spacious. Navy authority, gold accents.
+ * Rule: gold is never body/small text on white or Cloud White (contrast < AA).
+ */
+:root {
+  /* Raw palette — the only place hex values exist */
+  --brand-navy: #0f1f3d;
+  --brand-gold: #c9a24b;
+  --bg-page: #f8f9fc;
+  --surface: #ffffff;
+  --text-muted: #64748b;
+  --border: #e5eaf1;
+
+  /* RGB-channel forms for Tailwind <alpha-value> mapping (tailwind.config.ts) */
+  --brand-navy-rgb: 15 31 61;
+  --brand-gold-rgb: 201 162 75;
+  --bg-page-rgb: 248 249 252;
+  --surface-rgb: 255 255 255;
+  --text-muted-rgb: 100 116 139;
+  --border-rgb: 229 234 241;
+  --muted-rgb: 241 244 249;
+  --warning-rgb: 180 83 9;
+  --warning-bg-rgb: 253 243 231;
+
+  /* Semantic tokens */
+  --color-primary: var(--brand-navy);
+  --color-on-primary: #ffffff;
+  --color-secondary: var(--surface);
+  --color-on-secondary: var(--brand-navy);
+  --color-accent: var(--brand-gold);
+  --color-accent-ink: #7a5a19; /* darkened gold for small text/labels when gold context is required (AA on white) */
+  --color-background: var(--bg-page);
+  --color-foreground: var(--brand-navy);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--brand-navy);
+  --color-muted: #f1f4f9; /* subtle fills derived from bg-page/border */
+  --color-muted-foreground: var(--text-muted);
+  --color-border: var(--border);
+  --color-ring: var(--brand-gold);
+  --color-warning: #b45309; /* Missing state: distinct, AA on white, paired with a label */
+  --color-warning-bg: #fdf3e7;
+}
 
 @layer base {
   html {
@@ -17,9 +61,9 @@
     text-wrap: pretty;
   }
   body {
-    background: #f0fdfa;
-    color: #134e4a;
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-inter), system-ui, sans-serif;
     line-height: 1.6;
   }
   /* Inputs keep a light background in Windows dark mode */
@@ -29,17 +73,16 @@
     color-scheme: light;
   }
   ::selection {
-    background: #99f6e4;
-    color: #134e4a;
+    background: var(--brand-gold);
+    color: var(--brand-navy);
   }
-  /* Numerals and caret belong to the palette, not browser defaults */
   .tabular {
     font-variant-numeric: tabular-nums;
   }
   input,
   textarea,
   select {
-    caret-color: #0d9488;
+    caret-color: var(--brand-navy);
   }
   a {
     text-underline-offset: 3px;
@@ -48,32 +91,30 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-accent text-on-accent font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-primary text-on-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-secondary {
-    @apply bg-transparent text-foreground border-2 border-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-secondary text-on-secondary border-2 border-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .card-surface {
     @apply bg-card rounded-xl border border-border;
+    box-shadow: 0 1px 2px rgba(15, 31, 61, 0.05);
   }
   .field-input {
-    @apply w-full bg-card border border-slate-300 rounded-lg px-4 py-3 text-base text-foreground placeholder:text-slate-400 transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30;
+    @apply w-full bg-surface border border-border rounded-lg px-4 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring;
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition-colors duration-200;
   }
-  /* text-primary #0D9488 on primary-tinted backgrounds measured 3.3:1 — darker inks */
-  .chip-teal {
-    @apply bg-primary/10 text-[#0F766E];
+  .chip-navy {
+    @apply bg-primary/10 text-primary;
   }
-  .chip-teal-strong {
-    @apply bg-primary text-white;
+  .chip-gold {
+    /* gold-tinted background with dark gold ink: gold context, readable text */
+    @apply bg-accent/15 text-accent-ink;
   }
   .chip-muted {
-    @apply bg-muted text-[#334155];
-  }
-  .chip-warn {
-    @apply bg-accent/10 text-[#C2410C];
+    @apply bg-muted text-muted-foreground;
   }
 }
 
@@ -104,20 +145,20 @@
 
 /* Master resume document editor — reads as paper, not as app chrome */
 .doc-editor {
-  background: #ffffff;
+  background: var(--surface);
   line-height: 1.6;
 }
 .doc-editor h1 {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #134e4a;
+  color: var(--brand-navy);
   margin: 0 0 0.25rem;
 }
 .doc-editor h2 {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #134e4a;
-  border-bottom: 1px solid #99f6e4;
+  color: var(--brand-navy);
+  border-bottom: 1px solid var(--brand-gold);
   padding-bottom: 0.25rem;
   margin: 1.5rem 0 0.5rem;
 }
@@ -133,7 +174,7 @@
   list-style: none;
 }
 .doc-editor ul > li {
-  border-left: 3px solid #0d9488;
+  border-left: 3px solid var(--brand-navy);
   padding-left: 0.75rem;
   margin: 0.6rem 0;
 }
@@ -144,10 +185,10 @@
   display: block;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #0f766e;
+  color: var(--text-muted);
   margin-top: 0.2rem;
 }
 .doc-editor:empty::before {
   content: "Start typing, or ask Verity to adjust the resume…";
-  color: #94a3b8;
+  color: var(--text-muted);
 }

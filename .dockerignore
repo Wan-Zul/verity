@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+test_data
+design-system
+.ilmu
+README.md
+*.md

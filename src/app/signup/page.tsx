@@ -116,7 +116,7 @@ export default function SignupPage() {
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-[#C2410C] font-semibold">
+            <p role="alert" className="text-sm text-warning font-semibold">
               {error}
             </p>
           )}
@@ -128,7 +128,7 @@ export default function SignupPage() {
 
         <p className="mt-4 text-sm text-muted-foreground">
           Already have an account?{" "}
-          <Link href="/login" className="text-[#0F766E] font-semibold underline underline-offset-2">
+          <Link href="/login" className="text-primary font-semibold underline underline-offset-2">
             Log in
           </Link>
         </p>

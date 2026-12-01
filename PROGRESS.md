@@ -1,36 +1,31 @@
 ﻿# Project Progress
 
-## Done
-- [x] Design system (ui-ux-pro-max) + design plan (frontend-design) — `design-system/verity/`
-- [x] App core: Next.js 14 + React + Tailwind, AI module (Ilmu primary → Ollama fallback), honesty claim scan, versioned prompts
-- [x] **UI restructure (user request, this pass):**
-  - AppShell left sidebar: Tailored / Profile / Tracker nav + Settings & Log out bottom-left; collapse persists (localStorage); mobile off-canvas drawer + top bar
-  - Login + signup pages (validated forms, localStorage session, redirects to /tracker); Log in / Sign up buttons top-right of the landing page
-  - `/tailored`: two-pane workspace — right: master resume as a Word-like rich-text document (contentEditable, bold/italic/lists/heading toolbar, formatted CV with source refs, autosaved draft, Export as PDF); left: AI prompt panel with job selector from the tracker, conversation history, undo last change (Ctrl/Cmd+Enter to send)
-  - `/profile`: redesigned — circular initials avatar, name, age, contact, headline, then Work/Projects/Society/Education sections; editable name/age header (saves to localStorage)
-  - `/tracker`: full datatable — sortable columns (Company/Role/Status/Deadline/Applied), status filter, search, deadline urgency colors, row click → tailors that job; Add application button
-  - `/applications/new`: add-application form (title, company, description, status, deadline, notes) + collapsible "Import from link" panel — paste a job URL, `/api/import-job` fetches it (6s timeout, 200KB cap, HTML→text) and AI-extracts fields to autofill; friendly fallback if fetch or AI fails
-  - `/settings`: language placeholder + delete-all-data (confirm flow)
-  - New API routes: `/api/tailor-prompt` (AI document editing with honesty rules: no new claims, source refs preserved), `/api/import-job`; new prompt `prompts/tailor-prompt.v1.md`
-  - `src/lib/store.ts`: localStorage store (session, applications, draft CV, profile)
-- [x] Verification: `npm run build` clean; all 9 routes 200; Playwright flow test — import panel opens (desktop+mobile), form saves, new row appears in tracker; 16 page/viewport screenshots at 390/1440 with 0px horizontal overflow (`test_data/verify_layout.py`, `verify_add_application.py`, screenshots in `test_data/screenshots/`)
-- [x] Earlier passes: impeccable critique fixes (contrast ≥4.5:1, degraded banner, flagged bullets, export route), web-design-guidelines fixes (a11y, forms, transitions, theming)
+## Phase 1 — Infrastructure skeleton (branch: feature/phase1-infra) ✅ COMPLETE
 
-## In Progress
-- [ ] None
+### Done
+- [x] Design tokens in ONE place: `src/app/globals.css` (raw palette + RGB-channel + semantic tokens); `tailwind.config.ts` maps every Tailwind colour to them via `<alpha-value>` — no hard-coded hex in any component (verified by grep sweep)
+- [x] Brand: brand-navy `#0F1F3D`, brand-gold `#C9A24B`, bg-page `#F8F9FC`, surface white, text-muted `#64748B`, border `#E5EAF1`; Inter font; gold never used for body/small text (accent-ink `#7A5A19` for gold-context labels); Missing state = warning token `#B45309` + label, never colour alone
+- [x] Retheme sweep: all pages/components moved from teal/orange to navy/gold (landing, login, signup, AppShell, TopNav, tailored, profile, tracker, add-application, settings, export route)
+- [x] `/api/health` endpoint: reports api / database / ILMU API / Ollama with up-down-not_configured states + 4s timeout probes; human-readable `/health` page consumes it
+- [x] Docker Compose: `web` (Next.js standalone), `db` (postgres:16-alpine, named volume `verity_pgdata`, healthcheck, no published ports), `proxy` (Caddy, only exposed service), `cloudflared` (tunnel token from .env) — all `restart: unless-stopped`; `web` reaches Ollama via `extra_hosts: host-gateway`
+- [x] `Dockerfile` (multi-stage standalone build, non-root user, prompts + public copied), `Caddyfile`, `.dockerignore`
+- [x] `.env.example`: every variable explained; ILMU values marked `CHANGE-ME` (base URL, key, model unknown — waiting on user)
+- [x] `README.md`: what Verity is, quick run, Docker run, Cloudflare Tunnel setup step-by-step, Windows boot config, phone-on-mobile-data test, WSL2 note, repo layout, secrets rule
+- [x] Favicon + placeholder logo in navy/gold at `public/brand/` (SVG); replaces the scaffold favicon
+- [x] AI client renamed to `ILMU_API_BASE_URL` env var per the new decisions
+
+### Verification (this phase)
+- `npm run build` clean (all 14 routes)
+- `curl /api/health`: api=up, database=not-configured (expected bare), ILMU=not-configured (CHANGE-ME placeholders), Ollama=down (not running on this machine — honest probe)
+- Playwright: 16 page/viewport screenshots at 390px/1440px, all 0px horizontal overflow (`test_data/verify_layout.py`)
+- Docker Compose itself not yet run in this session (needs Docker Desktop running + CF token) — see checkpoint steps
+
+### Known issues / open questions
+- **ILMU_API_BASE_URL, ILMU_API_KEY, ILMU_MODEL: unknown** — placeholders in `.env.example`, health reports not-configured until provided
+- **Cloudflare domain + CF_TUNNEL_TOKEN: unknown** — cloudflared service will fail to start until the token is set (documented in README)
+- Docker Desktop backend (WSL2 vs Hyper-V) unconfirmed — README covers both
+- Health page is inside the (app) route group (sidebar shows on it) — fine for now
+- Gap-panel status colours (Matched/Rephrased/Missing) will be re-wired in Phase 2 when the tailoring flow is rebuilt
 
 ## Next
-- [ ] Real Ilmu API key in `.env` (ILMU_BASE_URL, ILMU_API_KEY, ILMU_MODEL) — currently on the graceful sample fallback (AC4 path)
-- [ ] Docker Compose + Cloudflare tunnel (DESIGN.md task 1)
-- [ ] Real auth (Prisma + Postgres, hashed passwords) — login/signup are UI-only for now (localStorage session)
-- [ ] Rich-text editor export (current /api/export uses sample data; editor-content PDF export is a follow-up)
-- [ ] AI-edit honesty check on `/api/tailor-prompt` responses (currently prompt-enforced; server-side claim scan on returned HTML is a follow-up)
-
-## Open questions
-- Ilmu credit terms + API details (DESIGN.md §9.1)
-- Cloudflare domain/tunnel setup (§9.2)
-- Real user + test data availability (§9.3)
-
-## Known issues
-- Import-from-link works end-to-end but returns the friendly "AI unreachable" message until the Ilmu key is configured
-- Auth is client-side only; logout visible only when a session exists
+- Phase 2: first vertical slice — AI module prompts/schemas, honesty validation, paste CV + job ad page, AC1/AC2/AC4 tests
