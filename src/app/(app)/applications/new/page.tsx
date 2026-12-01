@@ -4,8 +4,17 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Link2, Loader2, Check } from "lucide-react";
-import { addApplication, STATUS_OPTIONS } from "@/lib/store";
-import { ApplicationStatus } from "@/lib/types";
+
+type ApplicationStatus = "Saved" | "Applied" | "Assessment" | "Interview" | "Offer" | "Rejected";
+
+const STATUS_OPTIONS: ApplicationStatus[] = [
+  "Saved",
+  "Applied",
+  "Assessment",
+  "Interview",
+  "Offer",
+  "Rejected",
+];
 
 interface ImportResult {
   company: string | null;
@@ -64,7 +73,7 @@ export default function NewApplicationPage() {
     }
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (company.trim().length < 2) {
       setError("Enter the company name.");
@@ -75,18 +84,27 @@ export default function NewApplicationPage() {
       return;
     }
     setError(null);
-    addApplication({
-      company: company.trim(),
-      role: role.trim(),
-      status,
-      deadline: deadline || null,
-      appliedAt: status !== "Saved" ? new Date().toISOString().slice(0, 10) : null,
-      followUpAt: null,
-      cvVersionId: null,
-      notes: notes.trim(),
-    });
     setSaved(true);
-    setTimeout(() => router.push("/tracker"), 600);
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company: company.trim(),
+          role: role.trim(),
+          status,
+          deadline: deadline || null,
+          notes: notes.trim(),
+          jobRawText: description.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't save the application.");
+      setTimeout(() => router.push("/tracker"), 600);
+    } catch (e) {
+      setSaved(false);
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    }
   }
 
   return (

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, CircleAlert, Pencil } from "lucide-react";
+import { Check, CircleAlert, Pencil, Loader2 } from "lucide-react";
 
 interface ExtractedJob {
   company: string | null;
@@ -72,6 +72,8 @@ function TailorInner() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TailorResponse | null>(null);
   const [gapAnswers, setGapAnswers] = useState<Record<string, string>>({});
+  const [savingApp, setSavingApp] = useState(false);
+  const [appSaved, setAppSaved] = useState(false);
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -95,6 +97,38 @@ function TailorInner() {
         .finally(() => setLoading(false));
     }
   }, [isDemo]);
+
+  async function saveAsApplication() {
+    if (!result?.job) return;
+    setSavingApp(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company: result.job.company ?? "Unknown company",
+          role: result.job.role ?? "Untitled role",
+          status: "Saved",
+          deadline: result.job.deadline ?? null,
+          notes: result.gaps
+            .filter((g) => g.status === "missing")
+            .slice(0, 3)
+            .map((g) => `Gap: ${g.requirement}`)
+            .join("; ")
+            .slice(0, 500),
+          jobRawText: adText.slice(0, 20_000),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't save the application.");
+      setAppSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setSavingApp(false);
+    }
+  }
 
   async function tailor(saveAnswers = false) {
     if (!adText.trim()) {
@@ -283,6 +317,21 @@ function TailorInner() {
                   Export as PDF
                 </button>
               </form>
+              {!isDemo && (
+                <button
+                  type="button"
+                  className="btn-primary !px-4 !py-2 inline-flex items-center gap-2"
+                  onClick={saveAsApplication}
+                  disabled={savingApp || appSaved}
+                >
+                  {savingApp ? (
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Check size={16} aria-hidden="true" />
+                  )}
+                  {appSaved ? "Saved to tracker" : "Save as application"}
+                </button>
+              )}
             </div>
           </section>
 
