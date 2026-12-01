@@ -9,7 +9,7 @@ interface Application {
   id: string;
   company: string;
   role: string;
-  status: "Saved" | "Applied" | "Assessment" | "Interview" | "Offer" | "Rejected";
+  status: "Saved" | "Pending" | "Applied" | "Assessment" | "Interview" | "Offer" | "Rejected";
   deadline: string | null;
   appliedAt: string | null;
   followUpAt: string | null;
@@ -22,6 +22,7 @@ type SortKey = "company" | "role" | "status" | "deadline" | "appliedAt";
 
 const STATUSES: Application["status"][] = [
   "Saved",
+  "Pending",
   "Applied",
   "Assessment",
   "Interview",
@@ -236,12 +237,12 @@ export default function TrackerPage() {
               const due = a.deadline ? daysUntil(a.deadline) : null;
               return (
                 <tr key={a.id} className="border-b border-border last:border-0 hover:bg-background cursor-pointer transition-colors duration-200"
-                  onClick={() => router.push(`/tailored?job=${encodeURIComponent(a.company + "|" + a.role)}`)}
+                  onClick={() => router.push(`/applications/new?job=${a.id}`)}
                   tabIndex={0}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") router.push(`/tailored?job=${encodeURIComponent(a.company + "|" + a.role)}`);
+                    if (e.key === "Enter") router.push(`/applications/new?job=${a.id}`);
                   }}
-                  aria-label={`${a.company} — ${a.role}. Open the tailored CV.`}
+                  aria-label={`${a.company} — ${a.role}. Tailor the resume for this job.`}
                 >
                   <td className="px-4 py-3.5 font-semibold text-foreground">{a.company}</td>
                   <td className="px-4 py-3.5 text-foreground">{a.role}</td>
@@ -298,7 +299,7 @@ export default function TrackerPage() {
                       <Link href="/applications/new" className="text-primary font-semibold underline underline-offset-2">
                         Add your first application
                       </Link>{" "}
-                      — or tailor a CV and save it as one.
+                      — Verity will tailor the resume for it.
                     </>
                   ) : (
                     "Nothing matches that search."

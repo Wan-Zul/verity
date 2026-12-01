@@ -6,7 +6,8 @@ import { getCurrentUser } from "@/server/auth";
 export const dynamic = "force-dynamic";
 
 const STATUSES = [
-  "Saved",
+  "Saved", // job added, no tailored CV yet
+  "Pending", // tailored CV created, resume not sent yet
   "Applied",
   "Assessment",
   "Interview",
@@ -104,9 +105,9 @@ export async function POST(req: NextRequest) {
       role: body.role,
       status: body.status,
       deadline: body.deadline ? new Date(body.deadline + "T23:59:59") : null,
-      appliedAt: body.status !== "Saved" ? now : null,
+      appliedAt: body.status === "Applied" ? now : null,
       // 7-day follow-up (SPEC Flow C): set when the status becomes Applied.
-      followUpAt: body.status !== "Saved" ? new Date(now.getTime() + 7 * 86_400_000) : null,
+      followUpAt: body.status === "Applied" ? new Date(now.getTime() + 7 * 86_400_000) : null,
       notes: body.notes,
       jobRawText: body.jobRawText ?? null,
     },

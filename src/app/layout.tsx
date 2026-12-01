@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { TopNav } from "@/components/layout/TopNav";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -24,6 +23,8 @@ export const metadata: Metadata = {
   },
 };
 
+// No global top bar: the landing page renders its own header, and the app
+// pages use the AppShell sidebar (with its own mobile top bar).
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,7 +33,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} antialiased min-h-screen flex flex-col`}>
-        <TopNav />
         <main className="flex-1">{children}</main>
       </body>
     </html>
