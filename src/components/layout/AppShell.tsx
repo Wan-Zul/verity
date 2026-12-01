@@ -4,10 +4,8 @@ import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Scissors,
   User,
   KanbanSquare,
-  FileText,
   Settings,
   LogOut,
   PanelLeftClose,
@@ -17,14 +15,12 @@ import {
 } from "lucide-react";
 import { SessionUser } from "@/lib/auth-shared";
 
-// Full sidebar: Tailor (honesty slice), Tailored (document editor),
-// Profile, Tracker + Settings/Logout at the bottom (auth upgrade in Phase 3).
+// User sidebar: Tracker + Profile. Admin also gets Health.
+// (Tailor/Tailored moved into the application flow per the Phase 5 restructure.)
 
-const NAV = [
-  { href: "/tailor", label: "Tailor", icon: Scissors },
-  { href: "/tailored", label: "Tailored", icon: FileText },
-  { href: "/profile", label: "Profile", icon: User },
+const USER_NAV = [
   { href: "/tracker", label: "Tracker", icon: KanbanSquare },
+  { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -33,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [session, setSession] = useState<SessionUser | null>(null);
+  const isAdmin = session?.role === "admin";
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem("verity-sidebar") === "1");
@@ -60,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const navList = (onNavigate?: () => void) => (
     <nav aria-label="Main" className="flex-1 px-2 py-4 space-y-1">
-      {NAV.map((item) => {
+      {USER_NAV.map((item) => {
         const active = pathname.startsWith(item.href);
         const Icon = item.icon;
         return (
@@ -81,22 +78,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         );
       })}
-      <Link
-        href="/health"
-        onClick={onNavigate}
-        aria-current={pathname.startsWith("/health") ? "page" : undefined}
-        title={collapsed ? "Health" : undefined}
-        className={`flex items-center gap-3 rounded-lg px-3 py-2.5 font-semibold text-base transition-colors duration-200 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          pathname.startsWith("/health")
-            ? "bg-primary/10 text-primary"
-            : "text-foreground hover:bg-muted"
-        } ${collapsed ? "justify-center" : ""}`}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
-          <path d="M3 12h4l2 5 4-10 2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {!collapsed && <span className="truncate">Health</span>}
-      </Link>
+      {isAdmin && (
+        <Link
+          href="/health"
+          onClick={onNavigate}
+          aria-current={pathname.startsWith("/health") ? "page" : undefined}
+          title={collapsed ? "Health" : undefined}
+          className={`flex items-center gap-3 rounded-lg px-3 py-2.5 font-semibold text-base transition-colors duration-200 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            pathname.startsWith("/health")
+              ? "bg-primary/10 text-primary"
+              : "text-foreground hover:bg-muted"
+          } ${collapsed ? "justify-center" : ""}`}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+            <path d="M3 12h4l2 5 4-10 2 5h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {!collapsed && <span className="truncate">Health</span>}
+        </Link>
+      )}
     </nav>
   );
 

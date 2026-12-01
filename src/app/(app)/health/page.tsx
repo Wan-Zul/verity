@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { getCurrentUser } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,13 +9,20 @@ interface Probe {
   detail: string;
 }
 
-async function getProbes(baseUrl: string): Promise<Probe[]> {
+async function getProbes(baseUrl: string): Promise<{ probes: Probe[]; forbidden: boolean }> {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return { probes: [], forbidden: true };
+  }
   try {
     const res = await fetch(`${baseUrl}/api/health`, { cache: "no-store" });
     const data = await res.json();
-    return data.probes ?? [];
+    return { probes: data.probes ?? [], forbidden: false };
   } catch {
-    return [{ service: "api", status: "down", detail: "health endpoint unreachable" }];
+    return {
+      probes: [{ service: "api", status: "down", detail: "health endpoint unreachable" }],
+      forbidden: false,
+    };
   }
 }
 
@@ -28,13 +36,18 @@ export default async function HealthPage() {
   const h = headers();
   const host = h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? "http";
-  const probes = await getProbes(`${proto}://${host}`);
+  const { probes, forbidden } = await getProbes(`${proto}://${host}`);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
       <h1 className="text-2xl md:text-[28px] font-bold text-foreground">Health</h1>
       <p className="mt-2 text-muted-foreground">Current state of every service.</p>
 
+      {forbidden ? (
+        <p className="card-surface mt-6 p-6 text-foreground font-semibold">
+          Admin access only. Log in with an admin account to see service status.
+        </p>
+      ) : (
       <table className="card-surface mt-6 w-full table-fixed text-left">
         <caption className="sr-only">Service status</caption>
         <thead>
@@ -80,6 +93,7 @@ export default async function HealthPage() {
           })}
         </tbody>
       </table>
+      )}
     </div>
   );
 }

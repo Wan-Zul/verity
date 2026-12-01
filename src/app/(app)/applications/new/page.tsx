@@ -1,13 +1,31 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Link2, Loader2, Check } from "lucide-react";
-import { addApplication, STATUS_OPTIONS } from "@/lib/store";
-import { ApplicationStatus } from "@/lib/types";
+import { Link2, Loader2, Check, Bell } from "lucide-react";
 
-interface ImportResult {
+// The unified application flow:
+//   Step 1 — job details (form + import from link)
+//   Step 2 — create: saved to Postgres as Pending (resume not sent yet)
+//   Step 3 — tailor the resume for this job (honesty pipeline + export)
+
+type Step = "details" | "created" | "tailor";
+
+type Status = "Saved" | "Pending" | "Applied" | "Assessment" | "Interview" | "Offer" | "Rejected";
+
+const STATUS_OPTIONS: Status[] = [
+  "Saved",
+  "Pending",
+  "Applied",
+  "Assessment",
+  "Interview",
+  "Offer",
+  "Rejected",
+];
+void STATUS_OPTIONS;
+
+interface ExtractedJob {
   company: string | null;
   role: string | null;
   location: string | null;
@@ -15,23 +33,96 @@ interface ImportResult {
   requirements: string[];
 }
 
-export default function NewApplicationPage() {
+interface GapItem {
+  requirement: string;
+  status: "matched" | "rephrased" | "missing";
+  sourceIds: string[];
+}
+
+interface Bullet {
+  text: string;
+  sourceIds: string[];
+  section: "experience" | "education";
+}
+
+interface DroppedBullet {
+  text: string;
+  sourceIds: string[];
+  reason: string;
+}
+
+interface TailorResponse {
+  job: ExtractedJob;
+  profileItems: { id: string; title: string; org: string }[];
+  cv: {
+    headline: string;
+    summary: string;
+    bullets: Bullet[];
+    droppedBullets: DroppedBullet[];
+    skills: string[];
+  };
+  gaps: GapItem[];
+  ai: { source: string; latencyMs: number; fallbackUsed: boolean };
+}
+
+const gapMeta = {
+  matched: { label: "Matched", cls: "bg-primary/10 text-primary" },
+  rephrased: { label: "Rephrased", cls: "bg-accent/15 text-accent-ink" },
+  missing: { label: "Missing", cls: "bg-warning-bg text-warning" },
+} as const;
+
+function NewApplicationInner() {
   const router = useRouter();
+  const params = useSearchParams();
+  const jobIdParam = params.get("job"); // tracker "Tailor resume" -> open step 3 directly
+
+  const [step, setStep] = useState<Step>(jobIdParam ? "tailor" : "details");
+  const [appId, setAppId] = useState<string | null>(jobIdParam);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<ApplicationStatus>("Saved");
   const [deadline, setDeadline] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // Right-collapsible import drawer
+  // Import drawer (step 1)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [jobUrl, setJobUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [imported, setImported] = useState(false);
+
+  // Tailor step (step 3)
+  const [adText, setAdText] = useState("");
+  const [tailoring, setTailoring] = useState(false);
+  const [tailorError, setTailorError] = useState<string | null>(null);
+  const [result, setResult] = useState<TailorResponse | null>(null);
+  const [gapAnswers, setGapAnswers] = useState<Record<string, string>>({});
+  const [markingApplied, setMarkingApplied] = useState(false);
+  const [markedApplied, setMarkedApplied] = useState(false);
+
+  // Tracker entry: load the application for ?job=<id>
+  useEffect(() => {
+    if (!jobIdParam) return;
+    fetch("/api/applications")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        const app = d.applications.find((a: { id: string }) => a.id === jobIdParam);
+        if (!app) {
+          setStep("details");
+          return;
+        }
+        setCompany(app.company);
+        setRole(app.role);
+        setDeadline(app.deadline ?? "");
+        setNotes(app.notes ?? "");
+        setDescription(app.jobRawText ?? "");
+        setAdText(app.jobRawText ?? "");
+      })
+      .catch(() => setStep("details"));
+  }, [jobIdParam]);
 
   async function importFromLink() {
     if (!jobUrl.trim()) {
@@ -46,7 +137,7 @@ export default function NewApplicationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: jobUrl }),
       });
-      const data: ImportResult & { error?: string } = await res.json();
+      const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Import failed.");
       if (data.company) setCompany(data.company);
       if (data.role) setRole(data.role);
@@ -54,7 +145,9 @@ export default function NewApplicationPage() {
         setDeadline(data.deadline.slice(0, 10));
       }
       if (data.requirements?.length) {
-        setDescription(data.requirements.map((r) => `• ${r}`).join("\n"));
+        const reqText = data.requirements.map((r: string) => `• ${r}`).join("\n");
+        setDescription(reqText);
+        setAdText((prev) => prev || reqText);
       }
       setImported(true);
     } catch (e) {
@@ -64,7 +157,7 @@ export default function NewApplicationPage() {
     }
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (company.trim().length < 2) {
       setError("Enter the company name.");
@@ -75,219 +168,467 @@ export default function NewApplicationPage() {
       return;
     }
     setError(null);
-    addApplication({
-      company: company.trim(),
-      role: role.trim(),
-      status,
-      deadline: deadline || null,
-      appliedAt: status !== "Saved" ? new Date().toISOString().slice(0, 10) : null,
-      followUpAt: null,
-      cvVersionId: null,
-      notes: notes.trim(),
-    });
-    setSaved(true);
-    setTimeout(() => router.push("/tracker"), 600);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company: company.trim(),
+          role: role.trim(),
+          status: "Pending",
+          deadline: deadline || null,
+          notes: notes.trim(),
+          jobRawText: description.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't save the application.");
+      setAppId(data.application.id);
+      setSaved(true);
+      setStep("created");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setSaving(false);
+    }
   }
 
+  async function runTailor(saveAnswers = false) {
+    if (!appId) {
+      setTailorError("Create the application first.");
+      return;
+    }
+    const answers = Object.entries(gapAnswers)
+      .filter(([req, ans]) => req && ans.trim())
+      .map(([requirement, answer]) => ({ requirement, answer: answer.trim() }));
+    setTailoring(true);
+    setTailorError(null);
+    try {
+      const res = await fetch("/api/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicationId: appId,
+          adText: adText.trim() || undefined,
+          gapAnswers: answers,
+          saveGapAnswers: saveAnswers,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+      setResult(data);
+      if (saveAnswers) setGapAnswers({});
+    } catch (e) {
+      setTailorError(
+        e instanceof Error ? e.message : "The AI service is unreachable. Try again in a minute."
+      );
+    } finally {
+      setTailoring(false);
+    }
+  }
+
+  async function markApplied() {
+    if (!appId) return;
+    setMarkingApplied(true);
+    try {
+      const res = await fetch("/api/applications?id=" + appId, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Applied" }),
+      });
+      if (!res.ok) throw new Error("Couldn't update the status.");
+      setMarkedApplied(true);
+    } catch (e) {
+      setTailorError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setMarkingApplied(false);
+    }
+  }
+
+  const itemLabel = (ids: string[]) =>
+    ids
+      .map((id) => result?.profileItems.find((p) => p.id === id))
+      .filter(Boolean)
+      .map((p) => `${p!.id}: ${p!.title}${p!.org ? `, ${p!.org}` : ""}`)
+      .join("; ");
+
+  void router;
+
+  // ------------------------------------------------------------------ steps
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex gap-0">
-      {/* Main form */}
-      <div className="flex-1 min-w-0 max-w-2xl">
-        <Link href="/tracker" className="text-sm font-semibold text-primary hover:underline underline-offset-2">
-          Back to tracker
-        </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl md:text-[28px] font-bold text-foreground mt-2">Add an application</h1>
-            <p className="mt-2 text-muted-foreground">
-              Fill this in manually, or import from a job link.
-            </p>
-          </div>
-          {/* Import toggle — visible in flow on all sizes */}
-          <button
-            type="button"
-            onClick={() => setDrawerOpen((v) => !v)}
-            aria-expanded={drawerOpen}
-            aria-controls="import-drawer"
-            className="btn-secondary !px-4 !py-2.5 inline-flex items-center gap-2 mt-2"
-          >
-            <Link2 size={16} aria-hidden="true" />
-            {drawerOpen ? "Hide link import" : "Import from link"}
-          </button>
-        </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <Link href="/tracker" className="text-sm font-semibold text-primary hover:underline underline-offset-2">
+        Back to tracker
+      </Link>
+      <h1 className="text-2xl md:text-[28px] font-bold text-foreground mt-2">
+        {step === "details" ? "Add an application" : `${company || "Your application"}${role ? ` — ${role}` : ""}`}
+      </h1>
+      <p className="mt-2 text-muted-foreground">
+        {step === "details" &&
+          "Fill the job in, or import it from a link. Then Verity tailors your resume for it."}
+        {step === "created" && "Application saved as Pending — the resume hasn't been sent yet."}
+        {step === "tailor" && "Verity adjusts your resume for this job from your saved profile."}
+      </p>
 
-        {saved && (
-          <p role="status" className="mt-4 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-foreground font-semibold inline-flex items-center gap-2">
-            <Check size={18} className="text-primary" aria-hidden="true" />
-            Application saved. Taking you to the tracker…
-          </p>
-        )}
+      {error && (
+        <p role="alert" className="mt-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
+          {error}
+        </p>
+      )}
 
-        {/* Collapsible import panel (desktop drawer / mobile inline) */}
-        {drawerOpen && (
-          <aside id="import-drawer" className="card-surface p-5 mt-6" aria-label="Import from job link">
-            <h2 className="font-bold text-foreground inline-flex items-center gap-2">
-              <Link2 size={18} aria-hidden="true" className="text-primary" />
-              Import from link
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Paste the job post URL. Verity reads the page and fills the form for you.
-            </p>
-            <label htmlFor="job-url" className="block text-sm font-semibold text-foreground mt-4 mb-2">
-              Job link
-            </label>
-            <input
-              id="job-url"
-              name="url"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              className="field-input text-sm"
-              placeholder="https://careers.example.com/job/…"
-              value={jobUrl}
-              onChange={(e) => setJobUrl(e.target.value)}
-            />
-            {importError && (
-              <p role="alert" className="mt-2 text-sm text-warning font-semibold">
-                {importError}
-              </p>
-            )}
-            {imported && (
-              <p role="status" className="mt-2 text-sm text-primary font-semibold">
-                Imported — check the fields and edit anything that looks off.
-              </p>
-            )}
+      {/* STEP 1 — job details */}
+      {step === "details" && (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-3 mt-2">
             <button
               type="button"
-              onClick={importFromLink}
-              disabled={importing}
-              className="btn-secondary !px-4 !py-2.5 mt-3 inline-flex items-center justify-center gap-2"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-controls="import-drawer"
+              className="btn-secondary !px-4 !py-2.5 inline-flex items-center gap-2 mt-2"
             >
-              {importing ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                  Reading the page…
-                </>
-              ) : (
-                "Fetch job details"
-              )}
+              <Link2 size={16} aria-hidden="true" />
+              {drawerOpen ? "Hide link import" : "Import from link"}
             </button>
-          </aside>
-        )}
+          </div>
 
-        <form onSubmit={onSubmit} className="card-surface p-6 mt-6 space-y-4" noValidate>
-          <div>
-            <label htmlFor="company" className="block font-semibold text-foreground mb-2">
-              Company
-            </label>
-            <input
-              id="company"
-              name="company"
-              type="text"
-              autoComplete="off"
-              className="field-input"
-              placeholder="e.g. PayNex Sdn Bhd…"
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="role" className="block font-semibold text-foreground mb-2">
-              Job title
-            </label>
-            <input
-              id="role"
-              name="role"
-              type="text"
-              autoComplete="off"
-              className="field-input"
-              placeholder="e.g. Backend Engineer (Graduate Programme)…"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              required
-            />
-          </div>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="status" className="block font-semibold text-foreground mb-2">
-                Status
+          {drawerOpen && (
+            <aside id="import-drawer" className="card-surface p-5 mt-6" aria-label="Import from job link">
+              <h2 className="font-bold text-foreground inline-flex items-center gap-2">
+                <Link2 size={18} aria-hidden="true" className="text-primary" />
+                Import from link
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Paste the job post URL. Verity reads the page and fills the form for you.
+              </p>
+              <label htmlFor="job-url" className="block text-sm font-semibold text-foreground mt-4 mb-2">
+                Job link
               </label>
-              <select
-                id="status"
-                name="status"
-                className="field-input touch-manipulation bg-card text-foreground"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
+              <input
+                id="job-url"
+                name="url"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                className="field-input text-sm"
+                placeholder="https://careers.example.com/job/…"
+                value={jobUrl}
+                onChange={(e) => setJobUrl(e.target.value)}
+              />
+              {importError && (
+                <p role="alert" className="mt-2 text-sm text-warning font-semibold">
+                  {importError}
+                </p>
+              )}
+              {imported && (
+                <p role="status" className="mt-2 text-sm text-primary font-semibold">
+                  Imported — check the fields and edit anything that looks off.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={importFromLink}
+                disabled={importing}
+                className="btn-secondary !px-4 !py-2.5 mt-3 inline-flex items-center gap-2"
               >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                {importing ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    Reading the page…
+                  </>
+                ) : (
+                  "Fetch job details"
+                )}
+              </button>
+            </aside>
+          )}
+
+          <form onSubmit={onSubmit} className="card-surface p-6 mt-6 space-y-4" noValidate>
+            <div>
+              <label htmlFor="company" className="block font-semibold text-foreground mb-2">
+                Company
+              </label>
+              <input
+                id="company" name="company" type="text" autoComplete="off" className="field-input"
+                placeholder="e.g. PayNex Sdn Bhd…" value={company}
+                onChange={(e) => setCompany(e.target.value)} required
+              />
+            </div>
+            <div>
+              <label htmlFor="role" className="block font-semibold text-foreground mb-2">
+                Job title
+              </label>
+              <input
+                id="role" name="role" type="text" autoComplete="off" className="field-input"
+                placeholder="e.g. Backend Engineer (Graduate Programme)…" value={role}
+                onChange={(e) => setRole(e.target.value)} required
+              />
             </div>
             <div>
               <label htmlFor="deadline" className="block font-semibold text-foreground mb-2">
                 Deadline
               </label>
               <input
-                id="deadline"
-                name="deadline"
-                type="date"
-                className="field-input touch-manipulation"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                id="deadline" name="deadline" type="date" className="field-input touch-manipulation"
+                value={deadline} onChange={(e) => setDeadline(e.target.value)}
               />
             </div>
-          </div>
-          <div>
-            <label htmlFor="description" className="block font-semibold text-foreground mb-2">
-              Job description
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              autoComplete="off"
-              className="field-input min-h-40 text-base"
-              placeholder="Paste the job description or requirements — one per line…"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-          <div>
-            <label htmlFor="notes" className="block font-semibold text-foreground mb-2">
-              Notes
-            </label>
-            <input
-              id="notes"
-              name="notes"
-              type="text"
-              autoComplete="off"
-              className="field-input"
-              placeholder="e.g. Referral from Aina, apply before finals…"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
+            <div>
+              <label htmlFor="description" className="block font-semibold text-foreground mb-2">
+                Job description
+              </label>
+              <textarea
+                id="description" name="description" autoComplete="off" className="field-input min-h-40 text-base"
+                placeholder="Paste the job description or requirements — one per line…"
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  setAdText(e.target.value);
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor="notes" className="block font-semibold text-foreground mb-2">
+                Notes
+              </label>
+              <input
+                id="notes" name="notes" type="text" autoComplete="off" className="field-input"
+                placeholder="e.g. Referral from Aina, apply before finals…"
+                value={notes} onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col sm:flex-row gap-4 pt-2">
+              <button type="submit" className="btn-primary" disabled={saving || saved}>
+                {saving ? "Saving…" : saved ? "Saved" : "Create application"}
+              </button>
+              <Link href="/tracker" className="btn-secondary text-center">
+                Cancel
+              </Link>
+            </div>
+          </form>
+        </>
+      )}
 
-          {error && (
-            <p role="alert" className="text-sm text-warning font-semibold">
-              {error}
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row gap-4 pt-2">
-            <button type="submit" className="btn-primary" disabled={saved}>
-              {saved ? "Saved" : "Save application"}
+      {/* STEP 2 — created confirmation */}
+      {step === "created" && (
+        <section className="card-surface p-6 mt-6" aria-label="Application created">
+          <p className="text-foreground font-semibold inline-flex items-center gap-2">
+            <Check size={18} className="text-primary" aria-hidden="true" />
+            Application saved. Status: Pending (resume not sent yet).
+          </p>
+          <div className="mt-4 flex flex-col sm:flex-row gap-4">
+            <button type="button" className="btn-primary" onClick={() => setStep("tailor")}>
+              Tailor the resume for this job
             </button>
             <Link href="/tracker" className="btn-secondary text-center">
-              Cancel
+              Go to tracker
             </Link>
           </div>
-        </form>
-      </div>
+        </section>
+      )}
+
+      {/* STEP 3 — tailor */}
+      {step === "tailor" && (
+        <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-6 items-start">
+          <section aria-label="Tailored resume">
+            {tailorError && (
+              <p role="alert" className="mb-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
+                {tailorError}
+              </p>
+            )}
+
+            {!result && (
+              <div className="card-surface p-6">
+                <label htmlFor="ad" className="block font-semibold text-foreground mb-2">
+                  Job ad (used to tailor — filled from this application)
+                </label>
+                <textarea
+                  id="ad" name="ad" autoComplete="off" className="field-input min-h-56 touch-manipulation"
+                  placeholder="Paste or edit the job ad / requirements…"
+                  value={adText} onChange={(e) => setAdText(e.target.value)}
+                />
+                <button
+                  type="button" className="btn-primary mt-4" onClick={() => runTailor(false)} disabled={tailoring}
+                >
+                  {tailoring ? "Tailoring…" : "Tailor my resume"}
+                </button>
+                {tailoring && (
+                  <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+                    Reading your profile against this job. This usually takes under a minute.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {result && (
+              <div className="card-surface shadow-soft p-6 sm:p-8">
+                <div className="border-b border-border pb-4">
+                  <h2 className="text-lg font-bold text-foreground">{result.cv.headline}</h2>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {result.job.role ?? role} — {result.job.company ?? company}
+                    {result.job.deadline ? ` · apply by ${result.job.deadline}` : ""}
+                  </p>
+                </div>
+                <p className="mt-4 text-foreground">{result.cv.summary}</p>
+                <ul className="mt-4 space-y-4">
+                  {result.cv.bullets.map((b, i) => (
+                    <li key={i} className="rise border-l-4 border-primary pl-4" style={{ animationDelay: `${i * 120}ms` }}>
+                      <p className="text-foreground">{b.text}</p>
+                      <p className="mt-1 text-sm font-semibold text-primary">
+                        Sources: {itemLabel(b.sourceIds)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                {result.cv.droppedBullets.length > 0 && (
+                  <div className="mt-6 border-t border-border pt-4">
+                    <h3 className="font-bold text-foreground text-sm">
+                      Checked and left out ({result.cv.droppedBullets.length})
+                    </h3>
+                    <ul className="mt-2 space-y-2">
+                      {result.cv.droppedBullets.map((b, i) => (
+                        <li key={i} className="border-l-4 border-warning pl-4">
+                          <p className="text-sm text-muted-foreground">{b.text}</p>
+                          <p className="text-xs text-warning font-semibold">{b.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {result.cv.skills.length > 0 && (
+                  <div className="mt-6 border-t border-border pt-4 flex flex-wrap gap-2">
+                    {result.cv.skills.map((s) => (
+                      <span key={s} className="chip chip-navy">{s}</span>
+                    ))}
+                  </div>
+                )}
+                <div className="mt-6 flex flex-col sm:flex-row gap-4">
+                  <form action="/api/export" method="post" target="_blank" className="contents">
+                    <input
+                      type="hidden" name="payload"
+                      value={JSON.stringify({
+                        headline: result.cv.headline,
+                        summary: result.cv.summary,
+                        bullets: result.cv.bullets,
+                        skills: result.cv.skills,
+                        jobRole: result.job.role ?? role,
+                        jobCompany: result.job.company ?? company,
+                      })}
+                    />
+                    <button type="submit" className="btn-primary !px-4 !py-2">
+                      Export as PDF
+                    </button>
+                  </form>
+                  {!markedApplied ? (
+                    <button
+                      type="button"
+                      className="btn-secondary !px-4 !py-2 inline-flex items-center gap-2"
+                      onClick={markApplied}
+                      disabled={markingApplied}
+                    >
+                      {markingApplied ? (
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Check size={16} aria-hidden="true" />
+                      )}
+                      I&rsquo;ve sent it — mark as Applied
+                    </button>
+                  ) : (
+                    <p className="text-primary font-semibold self-center inline-flex items-center gap-2">
+                      <Bell size={16} aria-hidden="true" />
+                      Applied. We&rsquo;ll remind you to follow up in 7 days.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Gap panel */}
+          {result && (
+            <aside aria-label="Gap panel" className="card-surface p-6 lg:sticky lg:top-20">
+              <h2 className="text-lg font-bold text-foreground">Gap panel</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {result.gaps.filter((g) => g.status !== "missing").length} of {result.gaps.length} requirements covered by your profile.
+              </p>
+              <ul className="mt-4 space-y-3">
+                {result.gaps.map((g, i) => (
+                  <li key={i}>
+                    <div
+                      className={`rounded-lg px-4 py-3 ${
+                        g.status === "missing"
+                          ? "border border-dashed border-warning/60 bg-warning-bg"
+                          : "bg-muted"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm text-foreground flex-1">{g.requirement}</p>
+                        <span className={`chip ${gapMeta[g.status].cls} shrink-0`}>
+                          {gapMeta[g.status].label}
+                        </span>
+                      </div>
+                      {g.sourceIds.length > 0 && (
+                        <p className="mt-2 text-xs font-semibold text-primary">
+                          {itemLabel(g.sourceIds)}
+                        </p>
+                      )}
+                      {g.status === "missing" && (
+                        <div className="mt-3">
+                          <label htmlFor={`gap-${i}`} className="block text-sm font-semibold text-foreground">
+                            Do you have this? Tell us about it.
+                          </label>
+                          <textarea
+                            id={`gap-${i}`} name={`gap-${i}`} autoComplete="off"
+                            className="field-input mt-2 min-h-20 text-base touch-manipulation"
+                            placeholder="e.g. I used RabbitMQ in my internship to…"
+                            value={gapAnswers[g.requirement] ?? ""}
+                            onChange={(e) =>
+                              setGapAnswers((a) => ({ ...a, [g.requirement]: e.target.value }))
+                            }
+                          />
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Skip it and it stays listed as missing — nothing is invented.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {Object.values(gapAnswers).some((a) => a?.trim()) && (
+                <button
+                  type="button" className="btn-primary w-full mt-4"
+                  onClick={() => runTailor(true)} disabled={tailoring}
+                >
+                  {tailoring ? "Regenerating…" : "Save my answers & regenerate"}
+                </button>
+              )}
+              <button
+                type="button" className="btn-secondary w-full mt-3"
+                onClick={() => runTailor(false)} disabled={tailoring}
+              >
+                {tailoring ? "Regenerating…" : "Regenerate"}
+              </button>
+              <p className="mt-4 text-xs text-muted-foreground">
+                AI provider: {result.ai.source}
+                {result.ai.fallbackUsed ? " (fallback)" : ""} · {result.ai.latencyMs}ms
+              </p>
+            </aside>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function NewApplicationPage() {
+  return (
+    <Suspense
+      fallback={<div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-muted-foreground">Loading…</div>}
+    >
+      <NewApplicationInner />
+    </Suspense>
   );
 }

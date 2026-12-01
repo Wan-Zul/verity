@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LandingNav } from "@/components/layout/LandingNav";
 
 export const metadata = { title: "Verity — your real story, tailored to every job" };
 
@@ -19,7 +20,9 @@ const previewBullets = [
 
 export default function Landing() {
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6">
+    <div>
+      <LandingNav />
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
       <section className="py-12 md:py-20 md:grid md:grid-cols-[1.1fr_1fr] md:gap-12 items-start">
         <div className="max-w-xl">
           <h1 className="text-3xl md:text-4xl font-bold leading-tight text-foreground">
@@ -31,7 +34,7 @@ export default function Landing() {
             every application.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <Link href="/tailor?demo=1" className="btn-primary text-center">
+            <Link href="/demo" className="btn-primary text-center">
               Try the demo
             </Link>
             <Link href="/tailor" className="btn-secondary text-center">
@@ -89,6 +92,7 @@ export default function Landing() {
           plainly what the job wants that you don&rsquo;t have yet.
         </p>
       </section>
+      </div>
     </div>
   );
 }

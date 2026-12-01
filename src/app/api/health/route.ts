@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,15 @@ function isPlaceholder(value: string | undefined): boolean {
 }
 
 export async function GET() {
+  // Admin-only: health exposes provider/config details (SPEC: user stays out).
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return NextResponse.json(
+      { error: "Admin access only." },
+      { status: 403 }
+    );
+  }
+
   const probes: Probe[] = [
     { service: "api", status: "up", detail: "process running" },
   ];

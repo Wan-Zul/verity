@@ -26,6 +26,7 @@ export interface CurrentUser {
   id: string;
   email: string;
   name: string;
+  role: "user" | "admin";
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -42,7 +43,12 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
   }
-  return { id: session.user.id, email: session.user.email, name: session.user.name };
+  return {
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+    role: (session.user.role === "admin" ? "admin" : "user") as "user" | "admin",
+  };
 }
 
 export async function destroySession(): Promise<void> {

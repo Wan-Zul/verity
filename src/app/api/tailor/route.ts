@@ -11,8 +11,9 @@ import { prisma } from "@/server/db";
 const MAX_TEXT = 20_000;
 
 const Body = z.object({
-  cvText: z.string().optional(), // logged-out / first-run: paste instead of saved profile
-  adText: z.string().min(1, "Paste the job ad first."),
+  cvText: z.string().optional(), // first-run: paste instead of saved profile
+  adText: z.string().optional(),
+  applicationId: z.string().optional(), // tailor in the context of a tracked job
   // AC3: answers to Missing items from a previous run
   gapAnswers: z
     .array(z.object({ requirement: z.string().min(1), answer: z.string().min(1) }))
@@ -61,6 +62,28 @@ export async function POST(req: NextRequest) {
         ? e.issues[0]?.message ?? "Check the form and try again."
         : "Check the form and try again.";
     return NextResponse.json({ error: msg }, { status: 400 });
+  }
+
+  // Job source: an application (its stored raw text) or the pasted ad.
+  let adText = body.adText ?? "";
+  if (body.applicationId) {
+    const app = await prisma.application.findFirst({
+      where: { id: body.applicationId, userId: user.id },
+    });
+    if (!app) {
+      return NextResponse.json({ error: "Application not found." }, { status: 404 });
+    }
+    if (!adText.trim() && app.jobRawText) adText = app.jobRawText;
+    if (!app.jobRawText && adText.trim()) {
+      // persist the ad text with the application for future runs
+      await prisma.application.update({
+        where: { id: app.id },
+        data: { jobRawText: adText.slice(0, MAX_TEXT) },
+      });
+    }
+  }
+  if (!adText.trim()) {
+    return NextResponse.json({ error: "Paste the job ad first." }, { status: 400 });
   }
 
   // Profile source: saved DB items first; pasted text only when empty.
@@ -133,7 +156,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       feature: "extract-job-ad",
       system: loadPrompt("extract-job-ad"),
-      user: `Job ad:\n${fence(body.adText)}`,
+      user: `Job ad:\n${fence(adText)}`,
       schema: ExtractedJobSchema,
     });
 
