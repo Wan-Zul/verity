@@ -83,6 +83,17 @@ async function runDemo(req: NextRequest): Promise<unknown> {
   }
 }
 
+// Split the internal { status, ...rest } marker from the body and respond
+// with the right status code. Both the shared-run path and the final return
+// go through this, so they can never drift apart.
+function respond(body: unknown): NextResponse {
+  if (body !== null && typeof body === "object" && "status" in body) {
+    const { status, ...rest } = body as { status: number; [k: string]: unknown };
+    return NextResponse.json(rest, { status: status ?? 200 });
+  }
+  return NextResponse.json(body);
+}
+
 export async function POST(req: NextRequest) {
   // Fresh cache: answer immediately, no AI call, no rate limit.
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
@@ -93,7 +104,7 @@ export async function POST(req: NextRequest) {
   // starting a second (paid) run.
   if (inflight) {
     const body = await inflight;
-    return NextResponse.json(body);
+    return respond(body);
   }
 
   const p = runDemo(req).finally(() => {
@@ -113,8 +124,5 @@ export async function POST(req: NextRequest) {
     cached = { body, at: Date.now() };
   }
 
-  if (body !== null && typeof body === "object" && "status" in body) {
-    return NextResponse.json(body, { status: (body as { status: number }).status });
-  }
-  return NextResponse.json(body);
+  return respond(body);
 }
