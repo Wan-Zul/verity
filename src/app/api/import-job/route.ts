@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
 import { ExtractedJobSchema } from "@/server/schemas";
+import { getCurrentUser } from "@/server/auth";
+import { safeFetchText } from "@/server/safe-fetch";
 
 const MAX_BYTES = 200_000;
 const FETCH_TIMEOUT_MS = 6000;
-
 
 function htmlToText(html: string): string {
   return html
@@ -21,6 +22,15 @@ function htmlToText(html: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Login gate: an unauthenticated caller must never make the server fetch.
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Log in to import a job link." },
+      { status: 401 }
+    );
+  }
+
   let url = "";
   try {
     const body = await req.json();
@@ -41,23 +51,14 @@ export async function POST(req: NextRequest) {
 
   let pageText: string;
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    const res = await fetch(parsedUrl, {
-      signal: controller.signal,
-      headers: { "User-Agent": "VerityJobImport/1.0" },
-    });
-    clearTimeout(timer);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > MAX_BYTES) {
-      // Read a prefix only; job details are near the top of most pages.
-      pageText = htmlToText(new TextDecoder().decode(buf.slice(0, MAX_BYTES)));
-    } else {
-      pageText = htmlToText(new TextDecoder().decode(buf));
-    }
+    // Same failure message for every fetch/block result so the error
+    // can't be used to scan ports or distinguish blocked URLs.
+    pageText = htmlToText(
+      await safeFetchText(parsedUrl, {
+        timeoutMs: FETCH_TIMEOUT_MS,
+        maxBytes: MAX_BYTES,
+      })
+    );
   } catch {
     return NextResponse.json(
       { error: "Couldn't open that page — paste the job description below instead." },
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await runAI({
-      userId: "anon:import-job",
+      userId: user.id,
       feature: "extract-job-ad",
       system: loadPrompt("extract-job-ad"),
       user: `Job ad page text:\n"""\n${pageText.slice(0, 8000)}\n"""`,
