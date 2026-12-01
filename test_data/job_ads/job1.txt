@@ -1,0 +1,17 @@
+Backend Engineer (Graduate Programme) — PayNex Sdn Bhd, Kuala Lumpur (Hybrid)
+
+About the role
+We are hiring graduate backend engineers to join our payments platform team. You will design, build and operate services that process over 2 million transactions per month.
+
+What we look for
+- A degree in Computer Science or equivalent
+- Solid understanding of REST API design and backend development in Node.js or Python
+- Experience with relational databases, especially PostgreSQL
+- Comfortable writing tests and working in a CI/CD environment
+- Some exposure to Docker and containerised deployment
+- Familiarity with message queues such as RabbitMQ or Kafka
+- Strong communication skills in English; BM is a plus
+- Interest in the payments or fintech domain
+
+Details
+Salary: RM 4,200-5,000. Apply by 15 December 2026. Two interview rounds plus a technical assessment.

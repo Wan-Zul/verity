@@ -1,0 +1,14 @@
+Data Analyst (Junior) — Koperasi Digital Malaysia, Remote
+
+Koperasi Digital is looking for a junior data analyst to support our member services team.
+
+Requirements:
+- Diploma or degree in any quantitative field
+- Strong SQL skills and experience with relational databases
+- Able to build dashboards in Power BI or Tableau
+- Basic Python for data cleaning and automation
+- Comfortable presenting findings to non-technical stakeholders
+- At least 1 year of internship or work experience with real datasets
+- Bahasa Malaysia fluency required
+
+We offer flexible hours and a RM 3,500 starting salary. Applications close 2027-01-10.

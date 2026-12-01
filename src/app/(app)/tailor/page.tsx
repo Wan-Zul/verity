@@ -1,0 +1,282 @@
+"use client";
+
+import { useState } from "react";
+import { Check, CircleAlert, Pencil } from "lucide-react";
+
+interface ExtractedJob {
+  company: string | null;
+  role: string | null;
+  location: string | null;
+  deadline: string | null;
+  requirements: string[];
+}
+
+interface GapItem {
+  requirement: string;
+  status: "matched" | "rephrased" | "missing";
+  sourceIds: string[];
+}
+
+interface Bullet {
+  text: string;
+  sourceIds: string[];
+  section: "experience" | "education";
+}
+
+interface DroppedBullet {
+  text: string;
+  sourceIds: string[];
+  reason: string;
+}
+
+interface TailorResponse {
+  job: ExtractedJob;
+  profileItems: { id: string; title: string; org: string }[];
+  cv: {
+    headline: string;
+    summary: string;
+    bullets: Bullet[];
+    droppedBullets: DroppedBullet[];
+    skills: string[];
+  };
+  gaps: GapItem[];
+  ai: { source: string; latencyMs: number; fallbackUsed: boolean };
+}
+
+const gapMeta = {
+  matched: {
+    label: "Matched",
+    cls: "bg-primary/10 text-primary",
+    icon: Check,
+  },
+  rephrased: {
+    label: "Rephrased",
+    cls: "bg-accent/15 text-accent-ink",
+    icon: Pencil,
+  },
+  missing: {
+    label: "Missing",
+    cls: "bg-warning-bg text-warning",
+    icon: CircleAlert,
+  },
+} as const;
+
+export default function TailorPage() {
+  const [cvText, setCvText] = useState("");
+  const [adText, setAdText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<TailorResponse | null>(null);
+
+  async function tailor() {
+    if (!cvText.trim() || !adText.trim()) {
+      setError("Paste both your CV text and the job ad first.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/tailor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cvText, adText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+      setResult(data);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "The AI service is unreachable. Try again in a minute."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const itemLabel = (ids: string[]) =>
+    ids.map((id) => result?.profileItems.find((p) => p.id === id)).filter(Boolean).map((p) => `${p!.id}: ${p!.title}${p!.org ? `, ${p!.org}` : ""}`).join("; ");
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <h1 className="text-2xl md:text-[28px] font-bold text-foreground">
+        Tailor my CV
+      </h1>
+      <p className="mt-2 text-muted-foreground max-w-xl">
+        Paste your CV text and the job ad. Every bullet in the result traces
+        back to your profile — nothing invented.
+      </p>
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground"
+        >
+          {error}
+        </div>
+      )}
+
+      {!result && (
+        <section className="mt-6 grid lg:grid-cols-2 gap-6 items-start">
+          <div className="card-surface p-6">
+            <label htmlFor="cv" className="block font-semibold text-foreground mb-2">
+              Your CV text
+            </label>
+            <textarea
+              id="cv"
+              name="cv"
+              autoComplete="off"
+              spellCheck={false}
+              className="field-input min-h-72 touch-manipulation"
+              placeholder="Paste your CV as plain text — experience, education, projects, skills…"
+              value={cvText}
+              onChange={(e) => setCvText(e.target.value)}
+            />
+          </div>
+          <div className="card-surface p-6">
+            <label htmlFor="ad" className="block font-semibold text-foreground mb-2">
+              Job ad
+            </label>
+            <textarea
+              id="ad"
+              name="ad"
+              autoComplete="off"
+              className="field-input min-h-72 touch-manipulation"
+              placeholder="Paste the full job ad…"
+              value={adText}
+              onChange={(e) => setAdText(e.target.value)}
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={tailor}
+              disabled={loading}
+            >
+              {loading ? "Tailoring…" : "Tailor my CV"}
+            </button>
+            {loading && (
+              <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+                Reading your profile against the ad. This usually takes under a
+                minute.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      {result && (
+        <div className="mt-6 grid lg:grid-cols-[1fr_400px] gap-6 items-start">
+          {/* CV output */}
+          <section aria-label="Tailored CV" className="card-surface shadow-soft p-6 sm:p-8">
+            <div className="border-b border-border pb-4">
+              <h2 className="text-lg font-bold text-foreground">{result.cv.headline}</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {result.job.role ?? "Role"} — {result.job.company ?? "Company not stated"}
+                {result.job.deadline ? ` · apply by ${result.job.deadline}` : ""}
+              </p>
+            </div>
+            <p className="mt-4 text-foreground">{result.cv.summary}</p>
+            <ul className="mt-4 space-y-4">
+              {result.cv.bullets.map((b, i) => (
+                <li
+                  key={i}
+                  className="rise border-l-4 border-primary pl-4"
+                  style={{ animationDelay: `${i * 120}ms` }}
+                >
+                  <p className="text-foreground">{b.text}</p>
+                  <p className="mt-1 text-sm font-semibold text-primary">
+                    Sources: {itemLabel(b.sourceIds)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {result.cv.droppedBullets.length > 0 && (
+              <div className="mt-6 border-t border-border pt-4">
+                <h3 className="font-bold text-foreground text-sm">
+                  Checked and left out ({result.cv.droppedBullets.length})
+                </h3>
+                <ul className="mt-2 space-y-2">
+                  {result.cv.droppedBullets.map((b, i) => (
+                    <li key={i} className="border-l-4 border-warning pl-4">
+                      <p className="text-sm text-muted-foreground line-through decoration-warning/60">
+                        {b.text}
+                      </p>
+                      <p className="text-xs text-warning font-semibold">{b.reason}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {result.cv.skills.length > 0 && (
+              <div className="mt-6 border-t border-border pt-4 flex flex-wrap gap-2">
+                {result.cv.skills.map((s) => (
+                  <span key={s} className="chip chip-navy">{s}</span>
+                ))}
+              </div>
+            )}
+            <div className="mt-6 flex gap-4">
+              <button
+                type="button"
+                className="btn-secondary !px-4 !py-2"
+                onClick={() => setResult(null)}
+              >
+                Start over
+              </button>
+            </div>
+          </section>
+
+          {/* Gap panel */}
+          <aside aria-label="Gap panel" className="card-surface p-6 lg:sticky lg:top-20">
+            <h2 className="text-lg font-bold text-foreground">Gap panel</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {result.gaps.filter((g) => g.status !== "missing").length} of{" "}
+              {result.gaps.length} requirements covered by your profile.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {result.gaps.map((g, i) => {
+                const meta = gapMeta[g.status];
+                const Icon = meta.icon;
+                return (
+                  <li key={i}>
+                    <div
+                      className={`rounded-lg px-4 py-3 ${
+                        g.status === "missing"
+                          ? "border border-dashed border-warning/60 bg-warning-bg"
+                          : "bg-muted"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm text-foreground flex-1">{g.requirement}</p>
+                        <span className={`chip ${meta.cls} shrink-0`}>
+                          <Icon size={14} aria-hidden="true" />
+                          {meta.label}
+                        </span>
+                      </div>
+                      {g.sourceIds.length > 0 && (
+                        <p className="mt-2 text-xs font-semibold text-primary">
+                          {itemLabel(g.sourceIds)}
+                        </p>
+                      )}
+                      {g.status === "missing" && (
+                        <p className="mt-2 text-xs text-warning font-semibold">
+                          Not added to your CV — the profile doesn&rsquo;t show this.
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-4 text-xs text-muted-foreground">
+              AI provider: {result.ai.source}
+              {result.ai.fallbackUsed ? " (fallback)" : ""} · {result.ai.latencyMs}ms
+            </p>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

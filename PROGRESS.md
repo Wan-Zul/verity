@@ -1,31 +1,30 @@
 ﻿# Project Progress
 
-## Phase 1 — Infrastructure skeleton (branch: feature/phase1-infra) ✅ COMPLETE
+## Phase 2 — First vertical slice (branch: feature/phase2-slice, on top of feature/phase1-infra) ✅ COMPLETE
 
 ### Done
-- [x] Design tokens in ONE place: `src/app/globals.css` (raw palette + RGB-channel + semantic tokens); `tailwind.config.ts` maps every Tailwind colour to them via `<alpha-value>` — no hard-coded hex in any component (verified by grep sweep)
-- [x] Brand: brand-navy `#0F1F3D`, brand-gold `#C9A24B`, bg-page `#F8F9FC`, surface white, text-muted `#64748B`, border `#E5EAF1`; Inter font; gold never used for body/small text (accent-ink `#7A5A19` for gold-context labels); Missing state = warning token `#B45309` + label, never colour alone
-- [x] Retheme sweep: all pages/components moved from teal/orange to navy/gold (landing, login, signup, AppShell, TopNav, tailored, profile, tracker, add-application, settings, export route)
-- [x] `/api/health` endpoint: reports api / database / ILMU API / Ollama with up-down-not_configured states + 4s timeout probes; human-readable `/health` page consumes it
-- [x] Docker Compose: `web` (Next.js standalone), `db` (postgres:16-alpine, named volume `verity_pgdata`, healthcheck, no published ports), `proxy` (Caddy, only exposed service), `cloudflared` (tunnel token from .env) — all `restart: unless-stopped`; `web` reaches Ollama via `extra_hosts: host-gateway`
-- [x] `Dockerfile` (multi-stage standalone build, non-root user, prompts + public copied), `Caddyfile`, `.dockerignore`
-- [x] `.env.example`: every variable explained; ILMU values marked `CHANGE-ME` (base URL, key, model unknown — waiting on user)
-- [x] `README.md`: what Verity is, quick run, Docker run, Cloudflare Tunnel setup step-by-step, Windows boot config, phone-on-mobile-data test, WSL2 note, repo layout, secrets rule
-- [x] Favicon + placeholder logo in navy/gold at `public/brand/` (SVG); replaces the scaffold favicon
-- [x] AI client renamed to `ILMU_API_BASE_URL` env var per the new decisions
+- [x] AI module v2 (`src/server/ai/client.ts`): ONE gateway — provider switch (ILMU primary via ILMU_API_BASE_URL/ILMU_API_KEY/ILMU_MODEL → Ollama optional), 60s timeout, ONE retry on invalid output (zod-validated), request queue max 2 concurrent, per-user rate limit (20/min), daily budget on the ILMU credit, AIRequestLog for every call (user, feature, model, provider, latency, success, fallback, error), injectable transport for tests, FriendlyAIError — provider failure never crashes
+- [x] Prompts v2 as versioned files: `prompts/extract-job-ad.v2.md`, `prompts/tailor-cv.v2.md` (numbered E1..En items, source_ids rule, untrusted-input instruction); loader `src/server/prompts.ts` picks the latest version on disk
+- [x] Zod schemas (`src/server/schemas.ts`): deadline must be ISO or null (guessed dates rejected), bullets require source_ids matching /^E\d+$/
+- [x] CV parser (`src/server/cv-parser.ts`): plain text → numbered items E1..En (5 items from the sample CV: education, 2 internships, project, tutoring), skills extracted from a dictionary, header/contact block skipped
+- [x] Honesty gate v2 (`src/server/honesty.ts`): source IDs must exist; every claim word AND number must appear in the cited items; invalid bullets DROPPED with a reason (shown as "Checked and left out"); skills filtered to the profile; gap panel computed deterministically (matched = covered by a surviving bullet, rephrased = covered by profile items, missing = neither — never in the CV body)
+- [x] API route `POST /api/tailor` (`src/app/api/tailor/route.ts`): parse → extract → tailor → validate; 400 on missing input, 429 on rate limit, 503 with a friendly message when providers are down
+- [x] Slice page `/tailor`: two paste areas (CV + ad), result view with bullets + "Sources: E2: Backend Developer Intern…" per bullet, dropped-bullets section with reasons, skills chips, gap panel with navy check / gold pencil / warning icon+label for matched/rephrased/missing, provider badge
+- [x] Simplified the app to the Phase 2 scope: removed the Phase 3/4 pages (login/signup/profile/tracker/settings) and old sample-data modules — they get rebuilt properly in their phases; sidebar now Tailor + Health
+- [x] Test data: `test_data/cv_sample.txt` (fake persona — safe to publish), `test_data/job_ads/job1-3.txt` (backend grad, data analyst, frontend)
+- [x] Removed superseded v1 prompts' dependents; v1 prompt files kept for history
 
 ### Verification (this phase)
-- `npm run build` clean (all 14 routes)
-- `curl /api/health`: api=up, database=not-configured (expected bare), ILMU=not-configured (CHANGE-ME placeholders), Ollama=down (not running on this machine — honest probe)
-- Playwright: 16 page/viewport screenshots at 390px/1440px, all 0px horizontal overflow (`test_data/verify_layout.py`)
-- Docker Compose itself not yet run in this session (needs Docker Desktop running + CF token) — see checkpoint steps
+- **`npm test`: 30/30 passing** (vitest): AC1 (extraction company/role/deadline/null/5+ requirements for all 3 ads; non-ISO deadline rejected by schema), AC2 (honest output fully traced; LYING model's invented Kafka/Grab bullet dropped, requirement lands in Missing, never in the CV), AC4 (provider down + Ollama off → FriendlyAIError with no raw internals; primary down → Ollama fallback produces the result), plus queue/retry/rate-limit/log units and parser tests
+- `npm run build` clean; live POST /api/tailor with real sample text → friendly 503 (no provider configured yet, as expected)
+- Playwright: /tailor flow at 390px + 1440px — friendly-error state renders, 0px overflow; empty-state validation works
+- The acceptance tests drive the flow with a MOCKED provider (injected transport), so they pass without the ILMU key — real-provider output quality gets verified at the checkpoint once you provide the key
 
 ### Known issues / open questions
-- **ILMU_API_BASE_URL, ILMU_API_KEY, ILMU_MODEL: unknown** — placeholders in `.env.example`, health reports not-configured until provided
-- **Cloudflare domain + CF_TUNNEL_TOKEN: unknown** — cloudflared service will fail to start until the token is set (documented in README)
-- Docker Desktop backend (WSL2 vs Hyper-V) unconfirmed — README covers both
-- Health page is inside the (app) route group (sidebar shows on it) — fine for now
-- Gap-panel status colours (Matched/Rephrased/Missing) will be re-wired in Phase 2 when the tailoring flow is rebuilt
+- **Real ILMU endpoint/model/key still unknown** — once in `.env`, run the checkpoint: paste cv_sample.txt + job1.txt at /tailor and compare the output against the mocked expectations
+- CV parser is heuristic (plain text); real-world CV formats vary — PDF/DOCX upload + AI-assisted parsing arrives in Phase 3
+- computeGaps keyword matching is simple containment; refinements come with real model output
+- AIRequestLog is in-memory (survives per process); moves to Postgres in Phase 3
 
 ## Next
-- Phase 2: first vertical slice — AI module prompts/schemas, honesty validation, paste CV + job ad page, AC1/AC2/AC4 tests
+- Phase 3: auth, master profile with CV upload, tailoring on the saved profile (AC3 answer-a-missing-item), PDF/DOCX export (AC5), demo mode (AC7)

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { SourceChip } from "@/components/SourceChip";
 
 export const metadata = { title: "Verity — your real story, tailored to every job" };
 
@@ -32,15 +31,12 @@ export default function Landing() {
             every application.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <Link href="/tailored" className="btn-primary text-center">
-              Try the demo
-            </Link>
-            <Link href="/tailored" className="btn-secondary text-center">
+            <Link href="/tailor" className="btn-primary text-center">
               Tailor my CV
             </Link>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            No signup needed for the demo. Nothing you paste is saved.
+            No signup needed for this step. Nothing you paste is saved.
           </p>
         </div>
 
@@ -64,9 +60,9 @@ export default function Landing() {
                   style={{ animationDelay: `${i * 150}ms` }}
                 >
                   <p className="text-base text-foreground">{b.text}</p>
-                  <div className="mt-2">
-                    <SourceChip label={b.source} />
-                  </div>
+                  <p className="mt-2 text-sm font-semibold text-primary">
+                    {b.source}
+                  </p>
                 </li>
               ))}
             </ul>
