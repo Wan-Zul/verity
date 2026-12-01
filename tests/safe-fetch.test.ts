@@ -14,6 +14,13 @@ describe("isPrivateAddress", () => {
     "::", // IPv6 unspecified
     "::ffff:127.0.0.1", // IPv4-mapped loopback
     "::ffff:169.254.169.254", // IPv4-mapped metadata
+    "::ffff:7f00:1", // IPv4-mapped loopback, hex form (= 127.0.0.1)
+    "::ffff:a9fe:a9fe", // IPv4-mapped metadata, hex form (= 169.254.169.254)
+    "64:ff9b::7f00:1", // NAT64 of 127.0.0.1
+    "224.0.0.1", // multicast
+    "239.255.255.254", // multicast (top of 224/4)
+    "240.0.0.1", // reserved
+    "255.255.255.255", // broadcast
     "fd00::1", // fc00::/7 unique-local
     "fe80::1", // link-local
   ])("%s is private", (ip) => {
