@@ -1,27 +1,153 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    font-size: 16px;
   }
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-@layer utilities {
-  .text-balance {
+  h1,
+  h2 {
     text-wrap: balance;
   }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  body {
+    background: #f0fdfa;
+    color: #134e4a;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  /* Inputs keep a light background in Windows dark mode */
+  select,
+  input,
+  textarea {
+    color-scheme: light;
+  }
+  ::selection {
+    background: #99f6e4;
+    color: #134e4a;
+  }
+  /* Numerals and caret belong to the palette, not browser defaults */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  input,
+  textarea,
+  select {
+    caret-color: #0d9488;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-accent text-on-accent font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-transparent text-foreground border-2 border-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .card-surface {
+    @apply bg-card rounded-xl border border-border;
+  }
+  .field-input {
+    @apply w-full bg-card border border-slate-300 rounded-lg px-4 py-3 text-base text-foreground placeholder:text-slate-400 transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition-colors duration-200;
+  }
+  /* text-primary #0D9488 on primary-tinted backgrounds measured 3.3:1 — darker inks */
+  .chip-teal {
+    @apply bg-primary/10 text-[#0F766E];
+  }
+  .chip-teal-strong {
+    @apply bg-primary text-white;
+  }
+  .chip-muted {
+    @apply bg-muted text-[#334155];
+  }
+  .chip-warn {
+    @apply bg-accent/10 text-[#C2410C];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes verity-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: verity-rise 300ms ease-out both;
+}
+
+/* Master resume document editor — reads as paper, not as app chrome */
+.doc-editor {
+  background: #ffffff;
+  line-height: 1.6;
+}
+.doc-editor h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #134e4a;
+  margin: 0 0 0.25rem;
+}
+.doc-editor h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #134e4a;
+  border-bottom: 1px solid #99f6e4;
+  padding-bottom: 0.25rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.doc-editor p {
+  margin: 0.5rem 0;
+}
+.doc-editor ul,
+.doc-editor ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.doc-editor ul {
+  list-style: none;
+}
+.doc-editor ul > li {
+  border-left: 3px solid #0d9488;
+  padding-left: 0.75rem;
+  margin: 0.6rem 0;
+}
+.doc-editor ol > li {
+  margin: 0.4rem 0;
+}
+.doc-editor .src {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0f766e;
+  margin-top: 0.2rem;
+}
+.doc-editor:empty::before {
+  content: "Start typing, or ask Verity to adjust the resume…";
+  color: #94a3b8;
 }

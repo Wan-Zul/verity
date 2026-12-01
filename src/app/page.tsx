@@ -1,101 +1,95 @@
-import Image from "next/image";
+import Link from "next/link";
+import { SourceChip } from "@/components/SourceChip";
 
-export default function Home() {
+export const metadata = { title: "Verity — your real story, tailored to every job" };
+
+const previewBullets = [
+  {
+    text: "Built 14 REST endpoints in Node.js for an internal reconciliation tool, cutting manual matching work from 3 hours to 20 minutes daily",
+    source: "Backend Developer Intern, FinTech Solutions",
+  },
+  {
+    text: "Wrote 96 integration tests with pytest, raising the service's pipeline pass rate from 78% to 99%",
+    source: "Backend Developer Intern, FinTech Solutions",
+  },
+  {
+    text: "Tutored 30+ first-year students weekly in Java and data structures; 87% of regular attendees passed with credit",
+    source: "Peer Tutor, UM Programming Club",
+  },
+];
+
+export default function Landing() {
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6">
+      <section className="py-12 md:py-20 md:grid md:grid-cols-[1.1fr_1fr] md:gap-12 items-start">
+        <div className="max-w-xl">
+          <h1 className="text-3xl md:text-4xl font-bold leading-tight text-foreground">
+            Your real story, tailored to every job.
+          </h1>
+          <p className="mt-5 text-lg text-muted-foreground">
+            Tell your story once. Verity tailors it to each job ad — every
+            bullet traceable to something you actually did — and keeps track of
+            every application.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row gap-4">
+            <Link href="/tailored" className="btn-primary text-center">
+              Try the demo
+            </Link>
+            <Link href="/tailored" className="btn-secondary text-center">
+              Tailor my CV
+            </Link>
+          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            No signup needed for the demo. Nothing you paste is saved.
+          </p>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+        {/* The paper: the deliverable itself is the hero object */}
+        <div className="mt-12 md:mt-0">
+          <div
+            className="card-surface shadow-lg p-6 sm:p-8"
+            aria-label="Example tailored CV with source references"
+          >
+            <div className="border-b border-border pb-4">
+              <p className="font-bold text-foreground">Nurul Iman binti Ahmad</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Backend Engineer (Graduate Programme) — PayNex Sdn Bhd
+              </p>
+            </div>
+            <ul className="mt-4 space-y-4">
+              {previewBullets.map((b, i) => (
+                <li
+                  key={i}
+                  className="rise border-l-4 border-primary pl-4"
+                  style={{ animationDelay: `${i * 150}ms` }}
+                >
+                  <p className="text-base text-foreground">{b.text}</p>
+                  <div className="mt-2">
+                    <SourceChip label={b.source} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 border-t border-border pt-4">
+              <div className="border-l-4 border-dashed border-accent pl-4">
+                <p className="text-sm text-foreground">
+                  <span className="font-semibold text-[#C2410C]">Missing:</span>{" "}
+                  message queues (RabbitMQ, Kafka) — not in your profile
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="pb-16 max-w-xl">
+        <h2 className="text-xl font-bold text-foreground">Why it&rsquo;s different</h2>
+        <p className="mt-3 text-base text-muted-foreground">
+          Other AI CV tools invent skills and you find out in the interview.
+          Verity only rewrites what your profile can prove, and tells you
+          plainly what the job wants that you don&rsquo;t have yet.
+        </p>
+      </section>
     </div>
   );
 }
