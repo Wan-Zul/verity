@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Pencil, Check, X, Plus, Upload, Trash2, Loader2 } from "lucide-react";
+import { Pencil, Check, X, Plus, Upload, Trash2, Loader2, MessageCircle } from "lucide-react";
 
 interface ProfileHeader {
   headline: string | null;
@@ -78,6 +78,77 @@ export default function ProfilePage() {
         setItems(d.items ?? []);
       });
   }, []);
+
+  // Experience interview (SPEC P1): AI follow-up questions to make vague
+  // bullets specific. Answers join the profile only when the user confirms.
+  const [ivOpen, setIvOpen] = useState(false);
+  const [ivLoading, setIvLoading] = useState(false);
+  const [ivError, setIvError] = useState<string | null>(null);
+  const [ivQuestions, setIvQuestions] = useState<{ itemId: string; question: string }[]>([]);
+  const [ivAnswers, setIvAnswers] = useState<Record<number, string>>({});
+  const [ivConfirming, setIvConfirming] = useState(false);
+  const [ivConfirmed, setIvConfirmed] = useState(0);
+
+  async function startInterview() {
+    setIvLoading(true);
+    setIvError(null);
+    try {
+      const res = await fetch("/api/experience-interview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't start the interview.");
+      setIvQuestions(data.questions ?? []);
+      setIvOpen(true);
+    } catch (e) {
+      setIvError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setIvLoading(false);
+    }
+  }
+
+  async function confirmAnswers() {
+    if (!items) return;
+    const newItems = Object.entries(ivAnswers)
+      .filter(([, ans]) => ans.trim())
+      .map(([idx, ans]) => {
+        const q = ivQuestions[Number(idx)];
+        const item = items.find((it) => it.sourceId === q.itemId);
+        return {
+          type: item?.type ?? ("work" as const),
+          title: item ? item.title : q.itemId,
+          org: item?.org ?? "",
+          period: item?.period ?? "",
+          bullets: [ans.trim()],
+          skills: item?.skills ?? [],
+        };
+      });
+    if (newItems.length === 0) {
+      setIvError("Answer at least one question first.");
+      return;
+    }
+    setIvConfirming(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: [...(items ?? []), ...newItems] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't save.");
+      setIvConfirmed(newItems.length);
+      setIvAnswers({});
+      setStatus(`Added ${newItems.length} new profile item(s) from your answers.`);
+      const refreshed = await fetch("/api/profile").then((r) => r.json());
+      setItems(refreshed.items ?? []);
+    } catch (e) {
+      setIvError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setIvConfirming(false);
+    }
+  }
 
   async function parseCV() {
     setParsing(true);
@@ -366,6 +437,65 @@ export default function ProfilePage() {
               {saving ? "Saving…" : "Save my profile"}
             </button>
           </div>
+
+          {/* Experience interview */}
+          <section aria-label="Experience interview" className="card-surface p-6 mt-8">
+            <h2 className="text-lg font-bold text-foreground inline-flex items-center gap-2">
+              <MessageCircle size={18} aria-hidden="true" className="text-primary" />
+              Make vague bullets specific
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Verity asks a few follow-up questions about your experience. Your
+              answers are added to your profile only when you press Add.
+            </p>
+            {ivError && (
+              <p role="alert" className="mt-3 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground text-sm">
+                {ivError}
+              </p>
+            )}
+            {!ivOpen ? (
+              <button
+                type="button"
+                className="btn-secondary mt-4 inline-flex items-center gap-2"
+                onClick={startInterview}
+                disabled={ivLoading || (items ?? []).length === 0}
+              >
+                {ivLoading ? "Thinking of questions…" : "Ask me about my experience"}
+              </button>
+            ) : (
+              <>
+                <ul className="mt-4 space-y-4">
+                  {ivQuestions.map((q, i) => (
+                    <li key={i} className="border-l-4 border-primary pl-4">
+                      <p className="text-sm text-foreground">{q.question}</p>
+                      <label htmlFor={"iv-" + i} className="sr-only">Answer</label>
+                      <textarea
+                        id={"iv-" + i}
+                        name={"iv-" + i}
+                        className="field-input mt-2 min-h-20 text-base"
+                        placeholder="e.g. The tool served about 4000 reconciliation records a day…"
+                        value={ivAnswers[i] ?? ""}
+                        onChange={(e) => setIvAnswers((a) => ({ ...a, [i]: e.target.value }))}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-col sm:flex-row gap-4">
+                  <button
+                    type="button"
+                    className="btn-primary inline-flex items-center gap-2"
+                    onClick={confirmAnswers}
+                    disabled={ivConfirming}
+                  >
+                    {ivConfirming ? "Adding…" : ivConfirmed > 0 ? "Added" : "Add my answers to the profile"}
+                  </button>
+                  <button type="button" className="btn-secondary" onClick={() => setIvOpen(false)}>
+                    Close
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
         </>
       )}
     </div>
