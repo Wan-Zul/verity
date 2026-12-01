@@ -1,0 +1,31 @@
+Nurul Iman binti Ahmad
+Kuala Lumpur, Malaysia · nurul.iman@example.edu.my · +60 12-345 6789
+
+EDUCATION
+BSc Computer Science (Software Engineering) — Universiti Malaya (Sep 2022 – Expected Jun 2027)
+CGPA 3.78/4.00. Dean's List 4 semesters.
+Coursework: distributed systems, database design, software testing, HCI.
+
+WORK EXPERIENCE
+Backend Developer Intern — FinTech Solutions Sdn Bhd (Jun 2025 – Aug 2025)
+Built 14 REST endpoints in Node.js for an internal reconciliation tool, cutting manual matching work from 3 hours to 20 minutes daily.
+Wrote 96 integration tests with pytest, raising the service's pipeline pass rate from 78% to 99%.
+Fixed a race condition in the webhook queue that had dropped 2% of payment events in production.
+Skills: Node.js, PostgreSQL, REST, pytest, Docker, Git.
+
+Software Developer Intern — Koperasi Digital Malaysia (Dec 2024 – Feb 2025)
+Developed a loan-status lookup page used by 4000+ cooperative members, replacing weekly email reports.
+Migrated 23 legacy PHP scripts to a Laravel queue, removing an overnight cron bottleneck.
+Skills: Laravel, PHP, MySQL, Redis, HTML, CSS.
+
+PROJECTS
+Team Lead, KakiJalan — National Hackathon 2025, MDEC (Mar 2025)
+Led a 6-person team through a 48-hour build, splitting work across frontend, backend and testing tracks.
+Designed the offline-first route cache with service workers, tested on 5 low-end Android phones.
+Top-10 finalist out of 84 teams. Skills: React, TypeScript, PWA, Figma, leadership.
+
+SOCIETY AND LEADERSHIP
+Peer Tutor — UM Programming Club (Sep 2024 – Present)
+Tutored 30+ first-year students weekly in Java and data structures; 87% of regular attendees passed with credit.
+Wrote the club's 40-page problem set booklet now used across 3 semesters.
+Skills: Java, teaching, writing.

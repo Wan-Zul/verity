@@ -1,38 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFileSync } from "fs";
-import { join } from "path";
-import { runAI } from "@/server/ai/client";
+import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
+import { loadPrompt } from "@/server/prompts";
+import { ExtractedJobSchema } from "@/server/schemas";
 
 const MAX_BYTES = 200_000;
 const FETCH_TIMEOUT_MS = 6000;
 
-function prompt(name: string): string {
-  return readFileSync(join(process.cwd(), "prompts", name), "utf-8");
-}
-
-interface ExtractedJob {
-  company: string | null;
-  role: string | null;
-  location: string | null;
-  deadline: string | null;
-  requirements: string[];
-}
-
-function validateJob(data: unknown): ExtractedJob | null {
-  if (typeof data !== "object" || data === null) return null;
-  const d = data as Record<string, unknown>;
-  if (!Array.isArray(d.requirements)) return null;
-  const reqs = d.requirements.filter((r): r is string => typeof r === "string");
-  if (reqs.length === 0) return null;
-  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
-  return {
-    company: str(d.company),
-    role: str(d.role),
-    location: str(d.location),
-    deadline: str(d.deadline),
-    requirements: reqs,
-  };
-}
 
 function htmlToText(html: string): string {
   return html
@@ -101,16 +74,23 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await runAI({
+      userId: "anon:import-job",
       feature: "extract-job-ad",
-      system: prompt("extract-job-ad.v1.md"),
+      system: loadPrompt("extract-job-ad"),
       user: `Job ad page text:\n"""\n${pageText.slice(0, 8000)}\n"""`,
-      validate: validateJob,
+      schema: ExtractedJobSchema,
     });
     return NextResponse.json({ ...result.data, source: result.source });
-  } catch {
-    return NextResponse.json(
-      { error: "The AI service is unreachable right now — fill the form manually and try the link again later." },
-      { status: 503 }
-    );
+  } catch (e) {
+    if (e instanceof RateLimitError) {
+      return NextResponse.json({ error: e.message }, { status: 429 });
+    }
+    if (e instanceof FriendlyAIError) {
+      return NextResponse.json(
+        { error: "The AI service is unreachable right now — fill the form manually and try the link again later." },
+        { status: 503 }
+      );
+    }
+    return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 500 });
   }
 }

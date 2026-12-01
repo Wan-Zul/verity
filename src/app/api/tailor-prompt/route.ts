@@ -1,18 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFileSync } from "fs";
-import { join } from "path";
-import { runAI } from "@/server/ai/client";
+import { z } from "zod";
+import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
+import { loadPrompt } from "@/server/prompts";
 
-function prompt(name: string): string {
-  return readFileSync(join(process.cwd(), "prompts", name), "utf-8");
-}
+const ResponseSchema = z.object({ html: z.string().min(1) });
 
-function validateResponse(data: unknown): { html: string } | null {
-  if (typeof data !== "object" || data === null) return null;
-  const html = (data as Record<string, unknown>).html;
-  if (typeof html !== "string" || html.trim().length === 0) return null;
-  return { html };
-}
+const ANON_USER = "anon:tailor-prompt";
 
 export async function POST(req: NextRequest) {
   let userPrompt = "";
@@ -35,19 +28,23 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await runAI({
+      userId: ANON_USER,
       feature: "tailor-prompt",
-      system: prompt("tailor-prompt.v1.md"),
+      system: loadPrompt("tailor-prompt"),
       user: `Target job: ${jobContext || "not specified"}\n\nCurrent CV document:\n${currentHtml}\n\nEdit instruction from the user:\n${userPrompt}`,
-      validate: validateResponse,
+      schema: ResponseSchema,
     });
     return NextResponse.json({ html: result.data.html, source: result.source });
-  } catch {
+  } catch (e) {
+    if (e instanceof RateLimitError) {
+      return NextResponse.json({ error: e.message }, { status: 429 });
+    }
+    if (e instanceof FriendlyAIError) {
+      return NextResponse.json({ error: e.message }, { status: 503 });
+    }
     return NextResponse.json(
-      {
-        error:
-          "The AI service is unreachable right now. Your document is saved — try again in a minute.",
-      },
-      { status: 503 }
+      { error: "Something went wrong on our side. Try again." },
+      { status: 500 }
     );
   }
 }

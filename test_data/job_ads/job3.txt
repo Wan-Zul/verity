@@ -1,0 +1,14 @@
+Frontend Developer — Lumen Labs, Penang (On-site, 4 days)
+
+Lumen Labs builds design tools for small businesses. We need a frontend developer who cares about craft.
+
+What you'll bring:
+- 1+ years building production interfaces with React
+- Strong TypeScript
+- Experience with CSS architecture and responsive design
+- Comfortable with Git-based workflows and code review
+- An eye for detail and accessible interfaces (WCAG)
+- Bonus: motion design experience with CSS or GSAP
+- Bonus: design systems experience
+
+No salary range published. Immediate start preferred.

@@ -1,31 +1,31 @@
 ﻿# Project Progress
 
-## Phase 1 — Infrastructure skeleton (branch: feature/phase1-infra) ✅ COMPLETE
+## Phase 3 — Restore + real structure (branch: feature/phase3-restore-and-auth) ✅ COMPLETE
 
-### Done
-- [x] Design tokens in ONE place: `src/app/globals.css` (raw palette + RGB-channel + semantic tokens); `tailwind.config.ts` maps every Tailwind colour to them via `<alpha-value>` — no hard-coded hex in any component (verified by grep sweep)
-- [x] Brand: brand-navy `#0F1F3D`, brand-gold `#C9A24B`, bg-page `#F8F9FC`, surface white, text-muted `#64748B`, border `#E5EAF1`; Inter font; gold never used for body/small text (accent-ink `#7A5A19` for gold-context labels); Missing state = warning token `#B45309` + label, never colour alone
-- [x] Retheme sweep: all pages/components moved from teal/orange to navy/gold (landing, login, signup, AppShell, TopNav, tailored, profile, tracker, add-application, settings, export route)
-- [x] `/api/health` endpoint: reports api / database / ILMU API / Ollama with up-down-not_configured states + 4s timeout probes; human-readable `/health` page consumes it
-- [x] Docker Compose: `web` (Next.js standalone), `db` (postgres:16-alpine, named volume `verity_pgdata`, healthcheck, no published ports), `proxy` (Caddy, only exposed service), `cloudflared` (tunnel token from .env) — all `restart: unless-stopped`; `web` reaches Ollama via `extra_hosts: host-gateway`
-- [x] `Dockerfile` (multi-stage standalone build, non-root user, prompts + public copied), `Caddyfile`, `.dockerignore`
-- [x] `.env.example`: every variable explained; ILMU values marked `CHANGE-ME` (base URL, key, model unknown — waiting on user)
-- [x] `README.md`: what Verity is, quick run, Docker run, Cloudflare Tunnel setup step-by-step, Windows boot config, phone-on-mobile-data test, WSL2 note, repo layout, secrets rule
-- [x] Favicon + placeholder logo in navy/gold at `public/brand/` (SVG); replaces the scaffold favicon
-- [x] AI client renamed to `ILMU_API_BASE_URL` env var per the new decisions
+### Restore (user decision: restore first, then upgrade)
+- [x] All approved pages recovered from `ba5ee70` and swept to navy/gold tokens: /login, /signup (Log in + Sign up top-right on landing), /tailored (rich-text master resume editor), /profile, /tracker (datatable), /applications/new (+ import drawer), /settings, /api/export, /api/import-job, /api/tailor-prompt, supporting libs
 
-### Verification (this phase)
-- `npm run build` clean (all 14 routes)
-- `curl /api/health`: api=up, database=not-configured (expected bare), ILMU=not-configured (CHANGE-ME placeholders), Ollama=down (not running on this machine — honest probe)
-- Playwright: 16 page/viewport screenshots at 390px/1440px, all 0px horizontal overflow (`test_data/verify_layout.py`)
-- Docker Compose itself not yet run in this session (needs Docker Desktop running + CF token) — see checkpoint steps
+### Real structure
+- [x] Prisma + Postgres 16 (Docker, dev instance on :5432): Users, Sessions, Profile, ProfileItem (E1..En + bullets/skills/text), Application, AIRequestLog; initial migration committed
+- [x] Real auth: bcrypt 12 rounds, opaque session tokens (SHA-256-hashed at rest, 30-day TTL), httpOnly cookies (Secure in production; `FORCE_SECURE_COOKIE=false` for local http), /api/auth/login|signup|logout|me; same error for wrong email vs wrong password (no account probing); login/signup pages + AppShell session/logout rewired to the real endpoints
+- [x] Master profile: /profile rebuilt — paste-CV pre-fill via the deterministic parser → review/edit inline → save to DB (transactional replace); editable header (headline, age, contacts, summary) persisted via /api/profile/header
+- [x] Tailoring on the saved profile: /api/tailor loads the user's DB items (pasted CV only as fallback), per-user rate limits, AIRequestLog per call
+- [x] AC3 gap-answer flow: Missing items get "Do you have this? Tell us about it." boxes; answers become `gap_answer` items in the same run, and "Save my answers & regenerate" persists them to the profile
+- [x] AC5 export: /api/export renders the validated structured JSON as print-ready HTML (selectable text, navy headings + thin gold rule, source refs, 75ch measure) → browser "Save as PDF"; AI never produces files
+- [x] AC7 demo mode: "Try the demo" on the landing → /tailor?demo=1 → /api/demo/tailor with the built-in sample profile + sample ad; 2 clicks to a result, no signup, no personal data
+
+### Verification
+- **33/33 tests passing** (vitest): AC1, AC2, AC3 (new: answered gaps pass the honesty gate and leave Missing; skipped stays Missing), AC4, plus AI-module units
+- Live flows verified with Playwright/HTTP: signup → tracker; wrong password → server message; login → tracker; logout → landing; paste-CV → 5 items parsed → save → reload persists → header edit persists; logged-in tailor hides the CV paste box; export HTML contains name/gold rule/source refs; demo mode friendly-503 without a provider
+- 22 screenshots at 390px/1440px, all 0px horizontal overflow
+- Build clean; all 11 routes return 200
 
 ### Known issues / open questions
-- **ILMU_API_BASE_URL, ILMU_API_KEY, ILMU_MODEL: unknown** — placeholders in `.env.example`, health reports not-configured until provided
-- **Cloudflare domain + CF_TUNNEL_TOKEN: unknown** — cloudflared service will fail to start until the token is set (documented in README)
-- Docker Desktop backend (WSL2 vs Hyper-V) unconfirmed — README covers both
-- Health page is inside the (app) route group (sidebar shows on it) — fine for now
-- Gap-panel status colours (Matched/Rephrased/Missing) will be re-wired in Phase 2 when the tailoring flow is rebuilt
+- **ILMU endpoint/model/key still unknown** — all AI paths show the friendly degraded message until `.env` is filled (that's the AC4 behaviour, verified)
+- Docker Desktop uses the **WSL2** backend (confirmed live); dev Postgres runs as `verity-pg-dev` (port 5432) separate from the compose `db` (no published ports, by design)
+- The `/tailored` document editor and tracker still use the old localStorage sample data until Phase 4/5 rewire them to the DB
+- Tracker "Add application" saves to localStorage, not Postgres yet (Phase 4)
+- CV upload is text paste (PDF/DOCX file upload still to do — SPEC allows manual entry as the first-class path)
 
 ## Next
-- Phase 2: first vertical slice — AI module prompts/schemas, honesty validation, paste CV + job ad page, AC1/AC2/AC4 tests
+- Phase 4: applications with status board/list on Postgres, deadlines, linked CV version, 7-day follow-up reminders; saving a tailored CV creates/updates an application

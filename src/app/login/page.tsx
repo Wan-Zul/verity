@@ -3,7 +3,6 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { setSession } from "@/lib/store";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,25 +11,27 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!email.includes("@")) {
       setError("Enter your email address so we can find your account.");
       return;
     }
-    if (password.length < 6) {
-      setError("Passwords are at least 6 characters. Check and try again.");
-      return;
-    }
     setError(null);
     setLoading(true);
-    setTimeout(() => {
-      setSession({
-        name: email.split("@")[0].replace(/[._]/g, " ") || "There",
-        email,
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       router.push("/tracker");
-    }, 400);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setLoading(false);
+    }
   }
 
   return (

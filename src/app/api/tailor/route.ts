@@ -1,0 +1,195 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
+import { loadPrompt } from "@/server/prompts";
+import { parseCVText, ProfileItem } from "@/server/cv-parser";
+import { ExtractedJobSchema, TailoredCVSchema } from "@/server/schemas";
+import { validateTailoredCV, computeGaps } from "@/server/honesty";
+import { getCurrentUser } from "@/server/auth";
+import { prisma } from "@/server/db";
+
+const MAX_TEXT = 20_000;
+
+const Body = z.object({
+  cvText: z.string().optional(), // logged-out / first-run: paste instead of saved profile
+  adText: z.string().min(1, "Paste the job ad first."),
+  // AC3: answers to Missing items from a previous run
+  gapAnswers: z
+    .array(z.object({ requirement: z.string().min(1), answer: z.string().min(1) }))
+    .optional()
+    .default([]),
+  // true = save confirmed gap answers as gap_answer profile items
+  saveGapAnswers: z.boolean().optional().default(false),
+});
+
+function fence(text: string): string {
+  return `"""\n${text.slice(0, MAX_TEXT)}\n"""`;
+}
+
+async function loadProfileItems(userId: string): Promise<ProfileItem[]> {
+  const items = await prisma.profileItem.findMany({
+    where: { userId },
+    orderBy: [{ order: "asc" }],
+  });
+  return items.map((i) => ({
+    id: i.sourceId,
+    type: i.type as ProfileItem["type"],
+    title: i.title,
+    org: i.org ?? "",
+    period: i.period ?? "",
+    text: i.text,
+    bullets: i.bullets,
+    skills: i.skills,
+  }));
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Log in first — the tailor works from your saved profile." },
+      { status: 401 }
+    );
+  }
+
+  let body: z.infer<typeof Body>;
+  try {
+    body = Body.parse(await req.json());
+  } catch (e) {
+    const msg =
+      e instanceof z.ZodError
+        ? e.issues[0]?.message ?? "Check the form and try again."
+        : "Check the form and try again.";
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
+
+  // Profile source: saved DB items first; pasted text only when empty.
+  let items = await loadProfileItems(user.id);
+  let pastedFallback = false;
+  if (items.length === 0 && body.cvText && body.cvText.trim()) {
+    items = parseCVText(body.cvText.slice(0, MAX_TEXT));
+    pastedFallback = true;
+  }
+  if (items.length === 0) {
+    return NextResponse.json(
+      {
+        error:
+          "Your profile is empty. Add your experience on the Profile page first, or paste your CV text here.",
+      },
+      { status: 422 }
+    );
+  }
+
+  // AC3: gap answers join the profile as new items for this run; optionally saved.
+  const gapItems: ProfileItem[] = [];
+  for (const ga of body.gapAnswers.slice(0, 20)) {
+    const idx = items.length + gapItems.length + 1;
+    gapItems.push({
+      id: `E${idx}`,
+      type: "gap_answer",
+      title: ga.requirement.slice(0, 100),
+      org: "Your answer",
+      period: "",
+      text: `${ga.requirement} ${ga.answer}`.slice(0, MAX_TEXT),
+      bullets: [ga.answer.slice(0, MAX_TEXT)],
+      skills: [],
+    });
+  }
+  const allItems = [...items, ...gapItems];
+
+  if (body.saveGapAnswers && gapItems.length > 0) {
+    const last = await prisma.profileItem.findFirst({
+      where: { userId: user.id },
+      orderBy: { order: "desc" },
+    });
+    const baseOrder = (last?.order ?? -1) + 1;
+    const maxSource = items.reduce(
+      (m, i) => Math.max(m, Number(i.id.replace(/^E/, "")) || 0),
+      0
+    );
+    await prisma.$transaction(
+      body.gapAnswers.slice(0, 20).map((ga, i) =>
+        prisma.profileItem.create({
+          data: {
+            userId: user.id,
+            sourceId: `E${maxSource + 1 + i}`,
+            type: "gap_answer",
+            title: ga.requirement.slice(0, 100),
+            org: "Your answer",
+            period: "",
+            text: `${ga.requirement} ${ga.answer}`.slice(0, MAX_TEXT),
+            bullets: [ga.answer.slice(0, MAX_TEXT)],
+            skills: [],
+            order: baseOrder + i,
+          },
+        })
+      )
+    );
+  }
+
+  try {
+    // 1. Extract the job ad (AC1).
+    const job = await runAI({
+      userId: user.id,
+      feature: "extract-job-ad",
+      system: loadPrompt("extract-job-ad"),
+      user: `Job ad:\n${fence(body.adText)}`,
+      schema: ExtractedJobSchema,
+    });
+
+    // 2. Tailor from the numbered items.
+    const itemsBlock = allItems
+      .map(
+        (i) =>
+          `${i.id} [${i.type}] ${i.title}${i.org ? ` — ${i.org}` : ""}${i.period ? ` (${i.period})` : ""}: ${i.bullets.join(" | ") || i.title}`
+      )
+      .join("\n");
+    const tailored = await runAI({
+      userId: user.id,
+      feature: "tailor-cv",
+      system: loadPrompt("tailor-cv"),
+      user: `Job requirements:\n${job.data.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}\n\nProfile items:\n${itemsBlock}`,
+      schema: TailoredCVSchema,
+    });
+
+    // 3. Honesty gate (AC2).
+    const honesty = validateTailoredCV(tailored.data, allItems);
+    const gaps = computeGaps(job.data.requirements, allItems, honesty.validBullets);
+
+    return NextResponse.json({
+      job: job.data,
+      profileItems: allItems.map((i) => ({
+        id: i.id,
+        type: i.type,
+        title: i.title,
+        org: i.org,
+        period: i.period,
+      })),
+      pastedFallback,
+      cv: {
+        headline: tailored.data.headline,
+        summary: tailored.data.summary,
+        bullets: honesty.validBullets,
+        droppedBullets: honesty.droppedBullets,
+        skills: honesty.validatedSkills,
+      },
+      gaps,
+      ai: {
+        source: tailored.source,
+        latencyMs: tailored.latencyMs,
+        fallbackUsed: tailored.fallbackUsed,
+      },
+    });
+  } catch (e) {
+    if (e instanceof RateLimitError) {
+      return NextResponse.json({ error: e.message }, { status: 429 });
+    }
+    if (e instanceof FriendlyAIError) {
+      return NextResponse.json({ error: e.message }, { status: 503 });
+    }
+    return NextResponse.json(
+      { error: "Something went wrong on our side. Try again." },
+      { status: 500 }
+    );
+  }
+}
