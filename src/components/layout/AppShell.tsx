@@ -15,7 +15,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { clearSession, getSession, Session } from "@/lib/store";
+import { SessionUser } from "@/lib/auth-shared";
 
 // Full sidebar: Tailor (honesty slice), Tailored (document editor),
 // Profile, Tracker + Settings/Logout at the bottom (auth upgrade in Phase 3).
@@ -32,11 +32,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<SessionUser | null>(null);
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem("verity-sidebar") === "1");
-    setSession(getSession());
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setSession(d.user))
+      .catch(() => setSession(null));
   }, []);
 
   function toggleCollapsed() {
@@ -47,8 +50,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   }
 
-  function logout() {
-    clearSession();
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setSession(null);
     router.push("/");
   }

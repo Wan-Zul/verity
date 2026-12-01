@@ -1,91 +1,171 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
-import { parseCVText } from "@/server/cv-parser";
+import { parseCVText, ProfileItem } from "@/server/cv-parser";
 import { ExtractedJobSchema, TailoredCVSchema } from "@/server/schemas";
 import { validateTailoredCV, computeGaps } from "@/server/honesty";
+import { getCurrentUser } from "@/server/auth";
+import { prisma } from "@/server/db";
 
-// Phase 2 vertical slice: paste CV text + job ad → honest tailored output.
-// No login yet — a stable anonymous id for rate limiting (Phase 3 adds users).
-const ANON_USER = "anon:phase2";
+const MAX_TEXT = 20_000;
 
-const MAX_TEXT = 20_000; // chars per input field
+const Body = z.object({
+  cvText: z.string().optional(), // logged-out / first-run: paste instead of saved profile
+  adText: z.string().min(1, "Paste the job ad first."),
+  // AC3: answers to Missing items from a previous run
+  gapAnswers: z
+    .array(z.object({ requirement: z.string().min(1), answer: z.string().min(1) }))
+    .optional()
+    .default([]),
+  // true = save confirmed gap answers as gap_answer profile items
+  saveGapAnswers: z.boolean().optional().default(false),
+});
 
 function fence(text: string): string {
   return `"""\n${text.slice(0, MAX_TEXT)}\n"""`;
 }
 
+async function loadProfileItems(userId: string): Promise<ProfileItem[]> {
+  const items = await prisma.profileItem.findMany({
+    where: { userId },
+    orderBy: [{ order: "asc" }],
+  });
+  return items.map((i) => ({
+    id: i.sourceId,
+    type: i.type as ProfileItem["type"],
+    title: i.title,
+    org: i.org ?? "",
+    period: i.period ?? "",
+    text: i.text,
+    bullets: i.bullets,
+    skills: i.skills,
+  }));
+}
+
 export async function POST(req: NextRequest) {
-  let cvText = "";
-  let adText = "";
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "Log in first — the tailor works from your saved profile." },
+      { status: 401 }
+    );
+  }
+
+  let body: z.infer<typeof Body>;
   try {
-    const body = await req.json();
-    cvText = typeof body.cvText === "string" ? body.cvText.trim() : "";
-    adText = typeof body.adText === "string" ? body.adText.trim() : "";
-  } catch {
-    /* fall through to validation */
+    body = Body.parse(await req.json());
+  } catch (e) {
+    const msg =
+      e instanceof z.ZodError
+        ? e.issues[0]?.message ?? "Check the form and try again."
+        : "Check the form and try again.";
+    return NextResponse.json({ error: msg }, { status: 400 });
   }
 
-  if (!cvText) {
-    return NextResponse.json(
-      { error: "Paste your CV text first." },
-      { status: 400 }
-    );
+  // Profile source: saved DB items first; pasted text only when empty.
+  let items = await loadProfileItems(user.id);
+  let pastedFallback = false;
+  if (items.length === 0 && body.cvText && body.cvText.trim()) {
+    items = parseCVText(body.cvText.slice(0, MAX_TEXT));
+    pastedFallback = true;
   }
-  if (!adText) {
-    return NextResponse.json(
-      { error: "Paste the job ad first." },
-      { status: 400 }
-    );
-  }
-
-  // 1. Deterministic: parse the CV into numbered profile items (E1, E2…).
-  const items = parseCVText(cvText);
   if (items.length === 0) {
     return NextResponse.json(
-      { error: "Couldn't read any experience from that CV text — check the format." },
+      {
+        error:
+          "Your profile is empty. Add your experience on the Profile page first, or paste your CV text here.",
+      },
       { status: 422 }
     );
   }
 
+  // AC3: gap answers join the profile as new items for this run; optionally saved.
+  const gapItems: ProfileItem[] = [];
+  for (const ga of body.gapAnswers.slice(0, 20)) {
+    const idx = items.length + gapItems.length + 1;
+    gapItems.push({
+      id: `E${idx}`,
+      type: "gap_answer",
+      title: ga.requirement.slice(0, 100),
+      org: "Your answer",
+      period: "",
+      text: `${ga.requirement} ${ga.answer}`.slice(0, MAX_TEXT),
+      bullets: [ga.answer.slice(0, MAX_TEXT)],
+      skills: [],
+    });
+  }
+  const allItems = [...items, ...gapItems];
+
+  if (body.saveGapAnswers && gapItems.length > 0) {
+    const last = await prisma.profileItem.findFirst({
+      where: { userId: user.id },
+      orderBy: { order: "desc" },
+    });
+    const baseOrder = (last?.order ?? -1) + 1;
+    const maxSource = items.reduce(
+      (m, i) => Math.max(m, Number(i.id.replace(/^E/, "")) || 0),
+      0
+    );
+    await prisma.$transaction(
+      body.gapAnswers.slice(0, 20).map((ga, i) =>
+        prisma.profileItem.create({
+          data: {
+            userId: user.id,
+            sourceId: `E${maxSource + 1 + i}`,
+            type: "gap_answer",
+            title: ga.requirement.slice(0, 100),
+            org: "Your answer",
+            period: "",
+            text: `${ga.requirement} ${ga.answer}`.slice(0, MAX_TEXT),
+            bullets: [ga.answer.slice(0, MAX_TEXT)],
+            skills: [],
+            order: baseOrder + i,
+          },
+        })
+      )
+    );
+  }
+
   try {
-    // 2. AI: extract the job ad's structured fields (AC1).
+    // 1. Extract the job ad (AC1).
     const job = await runAI({
-      userId: ANON_USER,
+      userId: user.id,
       feature: "extract-job-ad",
       system: loadPrompt("extract-job-ad"),
-      user: `Job ad:\n${fence(adText)}`,
+      user: `Job ad:\n${fence(body.adText)}`,
       schema: ExtractedJobSchema,
     });
 
-    // 3. AI: tailor the CV from the numbered items (source IDs E1..En).
-    const itemsBlock = items
+    // 2. Tailor from the numbered items.
+    const itemsBlock = allItems
       .map(
         (i) =>
           `${i.id} [${i.type}] ${i.title}${i.org ? ` — ${i.org}` : ""}${i.period ? ` (${i.period})` : ""}: ${i.bullets.join(" | ") || i.title}`
       )
       .join("\n");
     const tailored = await runAI({
-      userId: ANON_USER,
+      userId: user.id,
       feature: "tailor-cv",
       system: loadPrompt("tailor-cv"),
       user: `Job requirements:\n${job.data.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}\n\nProfile items:\n${itemsBlock}`,
       schema: TailoredCVSchema,
     });
 
-    // 4. Deterministic honesty gate (AC2): drop unprovable bullets.
-    const honesty = validateTailoredCV(tailored.data, items);
-    const gaps = computeGaps(job.data.requirements, items, honesty.validBullets);
+    // 3. Honesty gate (AC2).
+    const honesty = validateTailoredCV(tailored.data, allItems);
+    const gaps = computeGaps(job.data.requirements, allItems, honesty.validBullets);
 
     return NextResponse.json({
       job: job.data,
-      profileItems: items.map((i) => ({
+      profileItems: allItems.map((i) => ({
         id: i.id,
         type: i.type,
         title: i.title,
         org: i.org,
         period: i.period,
       })),
+      pastedFallback,
       cv: {
         headline: tailored.data.headline,
         summary: tailored.data.summary,
@@ -105,11 +185,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: e.message }, { status: 429 });
     }
     if (e instanceof FriendlyAIError) {
-      // AC4: friendly message, never a crash or raw error.
       return NextResponse.json({ error: e.message }, { status: 503 });
     }
     return NextResponse.json(
-      { error: "Something went wrong on our side. Your text is not saved — try again." },
+      { error: "Something went wrong on our side. Try again." },
       { status: 500 }
     );
   }

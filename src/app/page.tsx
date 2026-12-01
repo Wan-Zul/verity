@@ -31,12 +31,15 @@ export default function Landing() {
             every application.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
-            <Link href="/tailor" className="btn-primary text-center">
+            <Link href="/tailor?demo=1" className="btn-primary text-center">
+              Try the demo
+            </Link>
+            <Link href="/tailor" className="btn-secondary text-center">
               Tailor my CV
             </Link>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            No signup needed for this step. Nothing you paste is saved.
+            The demo uses a sample profile — no signup, no personal data.
           </p>
         </div>
 

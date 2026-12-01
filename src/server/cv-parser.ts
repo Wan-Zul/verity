@@ -4,7 +4,7 @@
 
 export interface ProfileItem {
   id: string; // "E1", "E2", …
-  type: "work" | "project" | "society" | "education" | "volunteer" | "unknown";
+  type: "work" | "project" | "society" | "education" | "volunteer" | "gap_answer" | "unknown";
   title: string;
   org: string;
   period: string;

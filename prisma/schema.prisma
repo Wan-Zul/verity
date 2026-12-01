@@ -1,0 +1,109 @@
+// Verity data model — per SPEC §9 with the DESIGN.md flags.
+// Phase 3 scope: users, sessions, profile items, applications.
+// Jobs/CV versions/interview prep get their fields now so later phases
+// don't need destructive migrations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  sessions   Session[]
+  profile    Profile?
+  items      ProfileItem[]
+  applications Application[]
+  aiLogs     AIRequestLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Profile {
+  id       String  @id @default(cuid())
+  userId   String  @unique
+  headline String?
+  summary  String?
+  email    String?
+  phone    String?
+  location String?
+  age      Int?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProfileItem {
+  id       String @id @default(cuid())
+  userId   String
+  sourceId String // "E1", "E2"… shown to the AI and on bullets
+  type     String // work | project | society | education | volunteer | gap_answer
+  title    String
+  org      String?
+  period   String?
+  text     String // full blob used for honesty matching
+  bullets  String[] @default([])
+  skills   String[] @default([])
+  order    Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceId])
+  @@index([userId])
+}
+
+model Application {
+  id          String   @id @default(cuid())
+  userId      String
+  company     String
+  role        String
+  status      String   @default("Saved") // Saved|Applied|Assessment|Interview|Offer|Rejected
+  deadline    DateTime?
+  appliedAt   DateTime?
+  followUpAt  DateTime?
+  notes       String   @default("")
+  jobRawText  String?
+  cvVersionId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AIRequestLog {
+  id           String   @id @default(cuid())
+  userId       String
+  feature      String
+  model        String
+  provider     String
+  latencyMs    Int
+  success      Boolean
+  fallbackUsed Boolean  @default(false)
+  error        String?
+  at           DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+}

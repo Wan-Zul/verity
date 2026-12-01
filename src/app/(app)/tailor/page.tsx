@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Check, CircleAlert, Pencil } from "lucide-react";
 
 interface ExtractedJob {
@@ -31,6 +32,7 @@ interface DroppedBullet {
 
 interface TailorResponse {
   job: ExtractedJob;
+  pastedFallback?: boolean;
   profileItems: { id: string; title: string; org: string }[];
   cv: {
     headline: string;
@@ -61,29 +63,64 @@ const gapMeta = {
   },
 } as const;
 
-export default function TailorPage() {
+function TailorInner() {
+  const params = useSearchParams();
+  const isDemo = params.get("demo") === "1";
   const [cvText, setCvText] = useState("");
   const [adText, setAdText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TailorResponse | null>(null);
+  const [gapAnswers, setGapAnswers] = useState<Record<string, string>>({});
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
 
-  async function tailor() {
-    if (!cvText.trim() || !adText.trim()) {
-      setError("Paste both your CV text and the job ad first.");
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setLoggedIn(Boolean(d.user)))
+      .catch(() => setLoggedIn(false));
+    if (isDemo) {
+      // AC7: demo mode — sample profile + sample ad, no signup.
+      setLoading(true);
+      fetch("/api/demo/tailor", { method: "POST" })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.error) throw new Error(data.error);
+          setResult(data);
+          setAdText(data.job ? "Sample job ad (demo)" : "");
+        })
+        .catch((e) =>
+          setError(e instanceof Error ? e.message : "The demo couldn't run right now.")
+        )
+        .finally(() => setLoading(false));
+    }
+  }, [isDemo]);
+
+  async function tailor(saveAnswers = false) {
+    if (!adText.trim()) {
+      setError("Paste the job ad first.");
       return;
     }
+    const answers = Object.entries(gapAnswers)
+      .filter(([req, ans]) => req && ans.trim())
+      .map(([requirement, answer]) => ({ requirement, answer: answer.trim() }));
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/tailor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cvText, adText }),
+        body: JSON.stringify({
+          adText,
+          cvText: cvText.trim() || undefined,
+          gapAnswers: answers,
+          saveGapAnswers: saveAnswers,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       setResult(data);
+      if (saveAnswers) setGapAnswers({});
     } catch (e) {
       setError(
         e instanceof Error
@@ -104,8 +141,9 @@ export default function TailorPage() {
         Tailor my CV
       </h1>
       <p className="mt-2 text-muted-foreground max-w-xl">
-        Paste your CV text and the job ad. Every bullet in the result traces
-        back to your profile — nothing invented.
+        {loggedIn === false
+          ? "Log in to use your saved profile, or paste your CV text below with the job ad."
+          : "Every bullet in the result traces back to your saved profile — nothing invented."}
       </p>
 
       {error && (
@@ -117,11 +155,12 @@ export default function TailorPage() {
         </div>
       )}
 
-      {!result && (
+      {!result && !isDemo && (
         <section className="mt-6 grid lg:grid-cols-2 gap-6 items-start">
+          {loggedIn === false && (
           <div className="card-surface p-6">
             <label htmlFor="cv" className="block font-semibold text-foreground mb-2">
-              Your CV text
+              Your CV text (optional when logged in)
             </label>
             <textarea
               id="cv"
@@ -134,6 +173,7 @@ export default function TailorPage() {
               onChange={(e) => setCvText(e.target.value)}
             />
           </div>
+          )}
           <div className="card-surface p-6">
             <label htmlFor="ad" className="block font-semibold text-foreground mb-2">
               Job ad
@@ -152,7 +192,7 @@ export default function TailorPage() {
             <button
               type="button"
               className="btn-primary"
-              onClick={tailor}
+              onClick={() => tailor(false)}
               disabled={loading}
             >
               {loading ? "Tailoring…" : "Tailor my CV"}
@@ -217,7 +257,7 @@ export default function TailorPage() {
                 ))}
               </div>
             )}
-            <div className="mt-6 flex gap-4">
+            <div className="mt-6 flex flex-col sm:flex-row gap-4">
               <button
                 type="button"
                 className="btn-secondary !px-4 !py-2"
@@ -225,6 +265,24 @@ export default function TailorPage() {
               >
                 Start over
               </button>
+              <form
+                action="/api/export"
+                method="post"
+                target="_blank"
+                className="contents"
+              >
+                <input type="hidden" name="payload" value={result ? JSON.stringify({
+                  headline: result.cv.headline,
+                  summary: result.cv.summary,
+                  bullets: result.cv.bullets,
+                  skills: result.cv.skills,
+                  jobRole: result.job.role ?? "",
+                  jobCompany: result.job.company ?? "",
+                }) : ""} />
+                <button type="submit" className="btn-primary !px-4 !py-2">
+                  Export as PDF
+                </button>
+              </form>
             </div>
           </section>
 
@@ -261,15 +319,55 @@ export default function TailorPage() {
                         </p>
                       )}
                       {g.status === "missing" && (
-                        <p className="mt-2 text-xs text-warning font-semibold">
-                          Not added to your CV — the profile doesn&rsquo;t show this.
-                        </p>
+                        <>
+                          <p className="mt-2 text-xs text-warning font-semibold">
+                            Not added to your CV — the profile doesn&rsquo;t show this.
+                          </p>
+                          <label
+                            htmlFor={`gap-${i}`}
+                            className="block text-sm font-semibold text-foreground mt-3"
+                          >
+                            Do you have this? Tell us about it.
+                          </label>
+                          <textarea
+                            id={`gap-${i}`}
+                            name={`gap-${i}`}
+                            autoComplete="off"
+                            className="field-input mt-2 min-h-20 text-base touch-manipulation"
+                            placeholder="e.g. I used RabbitMQ in my internship to…"
+                            value={gapAnswers[g.requirement] ?? ""}
+                            onChange={(e) =>
+                              setGapAnswers((a) => ({ ...a, [g.requirement]: e.target.value }))
+                            }
+                          />
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Skip it and it stays listed as missing — nothing is invented.
+                          </p>
+                        </>
                       )}
                     </div>
                   </li>
                 );
               })}
             </ul>
+            {Object.values(gapAnswers).some((a) => a?.trim()) && (
+              <button
+                type="button"
+                className="btn-primary w-full mt-4"
+                onClick={() => tailor(true)}
+                disabled={loading}
+              >
+                {loading ? "Regenerating…" : "Save my answers & regenerate"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-secondary w-full mt-3"
+              onClick={() => tailor(false)}
+              disabled={loading}
+            >
+              {loading ? "Regenerating…" : "Regenerate"}
+            </button>
             <p className="mt-4 text-xs text-muted-foreground">
               AI provider: {result.ai.source}
               {result.ai.fallbackUsed ? " (fallback)" : ""} · {result.ai.latencyMs}ms
@@ -278,5 +376,17 @@ export default function TailorPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TailorPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-muted-foreground">Loading…</div>
+      }
+    >
+      <TailorInner />
+    </Suspense>
   );
 }

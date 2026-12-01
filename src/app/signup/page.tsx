@@ -3,7 +3,6 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { setSession } from "@/lib/store";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -14,7 +13,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (name.trim().length < 2) {
       setError("Enter your name — it goes on your CV.");
@@ -34,10 +33,19 @@ export default function SignupPage() {
     }
     setError(null);
     setLoading(true);
-    setTimeout(() => {
-      setSession({ name: name.trim(), email });
+    try {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       router.push("/tracker");
-    }, 400);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setLoading(false);
+    }
   }
 
   return (
