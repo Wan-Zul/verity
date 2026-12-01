@@ -5,6 +5,8 @@
 
 generator client {
   provider = "prisma-client-js"
+  // linux-musl: the Alpine container; native: the Windows dev machine.
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
 datasource db {

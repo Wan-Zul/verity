@@ -84,6 +84,12 @@ cp .env.example .env      # fill in ILMU keys + CF_TUNNEL_TOKEN
 docker compose up -d --build
 ```
 
+Database migrations run automatically when the web container starts, so a
+fresh volume comes up with tables and no manual `prisma` command. To seed
+the demo accounts on a fresh deploy, run `npx tsx prisma/seed.ts` (in
+production it needs `ALLOW_SEED=true` and `SEED_ADMIN_PASSWORD` /
+`SEED_USER_PASSWORD` set, and it never resets an existing password).
+
 This starts four services, all with `restart: unless-stopped`:
 
 | Service     | What it is                                                        |
