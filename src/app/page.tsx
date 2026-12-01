@@ -71,9 +71,9 @@ export default function Landing() {
               ))}
             </ul>
             <div className="mt-6 border-t border-border pt-4">
-              <div className="border-l-4 border-dashed border-accent pl-4">
+              <div className="border-l-4 border-dashed border-warning pl-4">
                 <p className="text-sm text-foreground">
-                  <span className="font-semibold text-[#C2410C]">Missing:</span>{" "}
+                  <span className="font-semibold text-warning">Missing:</span>{" "}
                   message queues (RabbitMQ, Kafka) — not in your profile
                 </p>
               </div>

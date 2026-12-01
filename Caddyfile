@@ -1,0 +1,10 @@
+# Local reverse proxy for the Verity web app.
+# In production the Cloudflare tunnel terminates TLS and forwards to :80 here.
+:80 {
+	reverse_proxy web:3000
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

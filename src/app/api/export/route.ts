@@ -28,27 +28,27 @@ export async function GET() {
 <style>
   @page { size: A4; margin: 16mm 15mm; }
   * { box-sizing: border-box; }
-  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #134E4A;
+  body { font-family: "Inter", Arial, sans-serif; color: #0F1F3D;
          margin: 0 auto; max-width: 75ch; padding: 2rem 1.5rem; line-height: 1.55; }
   h1 { font-size: 22px; margin: 0; }
-  .role { color: #475569; margin: 4px 0 0; font-size: 14px; }
-  .contact { color: #475569; font-size: 13px; margin: 8px 0 0; }
-  h2 { font-size: 15px; border-bottom: 1px solid #99F6E4; padding-bottom: 4px;
+  .role { color: #64748B; margin: 4px 0 0; font-size: 14px; }
+  .contact { color: #64748B; font-size: 13px; margin: 8px 0 0; }
+  h2 { font-size: 15px; border-bottom: 1px solid #C9A24B; padding-bottom: 4px;
        margin: 20px 0 10px; }
   .summary { margin: 0; }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { padding: 6px 0 6px 12px; border-left: 3px solid #0D9488; margin: 8px 0; }
+  li { padding: 6px 0 6px 12px; border-left: 3px solid #0F1F3D; margin: 8px 0; }
   li .text { display: block; }
-  li .src { display: block; font-size: 11px; color: #0F766E; margin-top: 2px; }
+  li .src { display: block; font-size: 11px; color: #64748B; margin-top: 2px; }
   .skills { margin: 0; }
   @media print {
     body { padding: 0; max-width: none; }
     .noprint { display: none !important; }
   }
-  .noprint { position: fixed; top: 0; left: 0; right: 0; background: #F0FDFA;
-    border-bottom: 1px solid #99F6E4; padding: 10px 16px; font-size: 14px;
+  .noprint { position: fixed; top: 0; left: 0; right: 0; background: #F8F9FC;
+    border-bottom: 1px solid #C9A24B; padding: 10px 16px; font-size: 14px;
     font-family: sans-serif; z-index: 10; }
-  .noprint a { color: #0F766E; }
+  .noprint a { color: #64748B; }
 </style>
 </head>
 <body>

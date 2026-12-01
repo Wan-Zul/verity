@@ -93,7 +93,7 @@ export default function NewApplicationPage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex gap-0">
       {/* Main form */}
       <div className="flex-1 min-w-0 max-w-2xl">
-        <Link href="/tracker" className="text-sm font-semibold text-[#0F766E] hover:underline underline-offset-2">
+        <Link href="/tracker" className="text-sm font-semibold text-primary hover:underline underline-offset-2">
           Back to tracker
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -118,7 +118,7 @@ export default function NewApplicationPage() {
 
         {saved && (
           <p role="status" className="mt-4 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-foreground font-semibold inline-flex items-center gap-2">
-            <Check size={18} className="text-[#0F766E]" aria-hidden="true" />
+            <Check size={18} className="text-primary" aria-hidden="true" />
             Application saved. Taking you to the tracker…
           </p>
         )}
@@ -127,7 +127,7 @@ export default function NewApplicationPage() {
         {drawerOpen && (
           <aside id="import-drawer" className="card-surface p-5 mt-6" aria-label="Import from job link">
             <h2 className="font-bold text-foreground inline-flex items-center gap-2">
-              <Link2 size={18} aria-hidden="true" className="text-[#0F766E]" />
+              <Link2 size={18} aria-hidden="true" className="text-primary" />
               Import from link
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -149,12 +149,12 @@ export default function NewApplicationPage() {
               onChange={(e) => setJobUrl(e.target.value)}
             />
             {importError && (
-              <p role="alert" className="mt-2 text-sm text-[#C2410C] font-semibold">
+              <p role="alert" className="mt-2 text-sm text-warning font-semibold">
                 {importError}
               </p>
             )}
             {imported && (
-              <p role="status" className="mt-2 text-sm text-[#0F766E] font-semibold">
+              <p role="status" className="mt-2 text-sm text-primary font-semibold">
                 Imported — check the fields and edit anything that looks off.
               </p>
             )}
@@ -273,7 +273,7 @@ export default function NewApplicationPage() {
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-[#C2410C] font-semibold">
+            <p role="alert" className="text-sm text-warning font-semibold">
               {error}
             </p>
           )}

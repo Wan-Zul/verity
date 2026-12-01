@@ -1,5 +1,14 @@
 import type { Config } from "tailwindcss";
 
+/*
+ * All colours resolve to the CSS variables declared in src/app/globals.css
+ * (the single source of truth), using <alpha-value> templates so Tailwind's
+ * opacity modifiers (bg-primary/10 etc.) work. No raw hex values anywhere else.
+ */
+function withAlpha(cssVar: string): string {
+  return `rgb(var(${cssVar}) / <alpha-value>)`;
+}
+
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,30 +18,29 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: "#0D9488",
-        "on-primary": "#000000",
-        secondary: "#14B8A6",
-        accent: "#EA580C",
-        "on-accent": "#000000",
-        background: "#F0FDFA",
-        foreground: "#134E4A",
-        card: "#FFFFFF",
-        "card-foreground": "#134E4A",
-        muted: "#E8F1F4",
-        "muted-foreground": "#475569",
-        border: "#99F6E4",
-        destructive: "#DC2626",
-        "on-destructive": "#FFFFFF",
-        ring: "#0D9488",
+        primary: withAlpha("--brand-navy-rgb"),
+        "on-primary": "#ffffff",
+        secondary: withAlpha("--surface-rgb"),
+        "on-secondary": withAlpha("--brand-navy-rgb"),
+        accent: withAlpha("--brand-gold-rgb"),
+        "accent-ink": "#7a5a19",
+        surface: withAlpha("--surface-rgb"),
+        background: withAlpha("--bg-page-rgb"),
+        foreground: withAlpha("--brand-navy-rgb"),
+        card: withAlpha("--surface-rgb"),
+        "card-foreground": withAlpha("--brand-navy-rgb"),
+        muted: withAlpha("--muted-rgb"),
+        "muted-foreground": withAlpha("--text-muted-rgb"),
+        border: withAlpha("--border-rgb"),
+        ring: withAlpha("--brand-gold-rgb"),
+        warning: withAlpha("--warning-rgb"),
+        "warning-bg": withAlpha("--warning-bg-rgb"),
       },
       fontFamily: {
-        sans: ["var(--font-jakarta)", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
       },
       boxShadow: {
-        sm: "0 1px 2px rgba(0,0,0,0.05)",
-        md: "0 4px 6px rgba(0,0,0,0.1)",
-        lg: "0 10px 15px rgba(0,0,0,0.1)",
-        xl: "0 20px 25px rgba(0,0,0,0.15)",
+        soft: "0 1px 2px rgba(15, 31, 61, 0.05)",
       },
     },
   },

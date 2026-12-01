@@ -66,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             title={collapsed ? item.label : undefined}
             className={`flex items-center gap-3 rounded-lg px-3 py-2.5 font-semibold text-base transition-colors duration-200 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               active
-                ? "bg-primary/10 text-[#0F766E]"
+                ? "bg-primary/10 text-primary"
                 : "text-foreground hover:bg-muted"
             } ${collapsed ? "justify-center" : ""}`}
           >
@@ -124,9 +124,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="flex items-center gap-2 font-bold text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3" y="4" width="13" height="16" rx="2" stroke="#0D9488" strokeWidth="2" />
-              <path d="M8 9h3M8 13h3M8 17h2" stroke="#0D9488" strokeWidth="2" strokeLinecap="round" />
-              <path d="M16 8l2.5 2.5L22 7" stroke="#EA580C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <rect x="3" y="4" width="13" height="16" rx="2" stroke="var(--brand-navy)" strokeWidth="2" />
+              <path d="M8 9h3M8 13h3M8 17h2" stroke="var(--brand-navy)" strokeWidth="2" strokeLinecap="round" />
+              <path d="M16 8l2.5 2.5L22 7" stroke="var(--brand-gold)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {!collapsed && <span>Verity</span>}
           </Link>

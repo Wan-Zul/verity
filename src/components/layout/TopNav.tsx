@@ -23,9 +23,9 @@ export function TopNav() {
           className="flex items-center gap-2 font-bold text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="4" width="13" height="16" rx="2" stroke="#0D9488" strokeWidth="2" />
-            <path d="M8 9h3M8 13h3M8 17h2" stroke="#0D9488" strokeWidth="2" strokeLinecap="round" />
-            <path d="M16 8l2.5 2.5L22 7" stroke="#EA580C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="3" y="4" width="13" height="16" rx="2" stroke="var(--brand-navy)" strokeWidth="2" />
+            <path d="M8 9h3M8 13h3M8 17h2" stroke="var(--brand-navy)" strokeWidth="2" strokeLinecap="round" />
+            <path d="M16 8l2.5 2.5L22 7" stroke="var(--brand-gold)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           Verity
         </Link>
@@ -34,13 +34,13 @@ export function TopNav() {
           <div className="flex items-center gap-3">
             <Link
               href="/login"
-              className="px-4 py-2 rounded-lg font-semibold text-base text-[#0F766E] transition-colors duration-200 cursor-pointer hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="px-4 py-2 rounded-lg font-semibold text-base text-primary transition-colors duration-200 cursor-pointer hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Log in
             </Link>
             <Link
               href="/signup"
-              className="hidden sm:inline-flex bg-accent text-on-accent font-semibold rounded-lg px-4 py-2 text-base transition-opacity duration-200 cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="hidden sm:inline-flex btn-primary !px-4 !py-2 font-semibold rounded-lg px-4 py-2 text-base transition-opacity duration-200 cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               Sign up
             </Link>
@@ -58,7 +58,7 @@ export function TopNav() {
                     href={l.href}
                     aria-current={active ? "page" : undefined}
                     className={`px-4 py-2 rounded-lg font-semibold text-base transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      active ? "bg-primary/10 text-[#0F766E]" : "text-foreground hover:bg-muted"
+                      active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                     }`}
                   >
                     {l.label}
@@ -75,9 +75,9 @@ export function TopNav() {
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 {open ? (
-                  <path d="M6 6l12 12M18 6L6 18" stroke="#134E4A" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M6 6l12 12M18 6L6 18" stroke="var(--brand-navy)" strokeWidth="2" strokeLinecap="round" />
                 ) : (
-                  <path d="M4 7h16M4 12h16M4 17h16" stroke="#134E4A" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M4 7h16M4 12h16M4 17h16" stroke="var(--brand-navy)" strokeWidth="2" strokeLinecap="round" />
                 )}
               </svg>
             </button>
@@ -95,7 +95,7 @@ export function TopNav() {
                 onClick={() => setOpen(false)}
                 aria-current={active ? "page" : undefined}
                 className={`block px-4 py-3 rounded-lg font-semibold text-base cursor-pointer ${
-                  active ? "bg-primary/10 text-[#0F766E]" : "text-foreground"
+                  active ? "bg-primary/10 text-primary" : "text-foreground"
                 }`}
               >
                 {l.label}

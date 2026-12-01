@@ -77,7 +77,7 @@ export default function LoginPage() {
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-[#C2410C] font-semibold">
+            <p role="alert" className="text-sm text-warning font-semibold">
               {error}
             </p>
           )}
@@ -89,13 +89,13 @@ export default function LoginPage() {
 
         <p className="mt-4 text-sm text-muted-foreground">
           New here?{" "}
-          <Link href="/signup" className="text-[#0F766E] font-semibold underline underline-offset-2">
+          <Link href="/signup" className="text-primary font-semibold underline underline-offset-2">
             Create an account
           </Link>
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Or{" "}
-          <Link href="/tailored" className="text-[#0F766E] font-semibold underline underline-offset-2">
+          <Link href="/tailored" className="text-primary font-semibold underline underline-offset-2">
             try the demo without an account
           </Link>
           .

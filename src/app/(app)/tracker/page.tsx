@@ -10,12 +10,12 @@ import { Application, ApplicationStatus } from "@/lib/types";
 type SortKey = "company" | "role" | "status" | "deadline" | "appliedAt";
 
 const statusChip: Record<ApplicationStatus, string> = {
-  Saved: "bg-muted text-[#334155]",
-  Applied: "bg-primary/10 text-[#0F766E]",
-  Assessment: "bg-primary/10 text-[#0F766E]",
-  Interview: "bg-primary/20 text-[#0F766E]",
+  Saved: "bg-muted text-muted-foreground",
+  Applied: "bg-primary/10 text-primary",
+  Assessment: "bg-primary/10 text-primary",
+  Interview: "bg-primary/20 text-primary",
   Offer: "bg-primary text-white",
-  Rejected: "bg-muted text-[#334155]",
+  Rejected: "bg-muted text-muted-foreground",
 };
 
 function daysUntil(dateStr: string): number {
@@ -143,13 +143,13 @@ export default function TrackerPage() {
                       type="button"
                       onClick={() => toggleSort(c.key as SortKey)}
                       aria-label={`Sort by ${c.label}`}
-                      className="inline-flex items-center gap-1.5 font-bold text-foreground cursor-pointer hover:text-[#0F766E] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
+                      className="inline-flex items-center gap-1.5 font-bold text-foreground cursor-pointer hover:text-primary transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
                     >
                       {c.label}
                       <ArrowUpDown
                         size={14}
                         aria-hidden="true"
-                        className={sortKey === c.key ? "text-[#0F766E]" : "text-muted-foreground"}
+                        className={sortKey === c.key ? "text-primary" : "text-muted-foreground"}
                       />
                     </button>
                   ) : (
@@ -187,8 +187,8 @@ export default function TrackerPage() {
                           due < 0
                             ? "text-muted-foreground"
                             : due <= 7
-                              ? "text-[#C2410C]"
-                              : "text-[#0F766E]"
+                              ? "text-warning"
+                              : "text-primary"
                         }`}
                       >
                         {a.deadline} · {due < 0 ? `closed ${-due}d ago` : due === 0 ? "today" : `${due}d left`}
@@ -205,7 +205,7 @@ export default function TrackerPage() {
                   Nothing matches that search.{" "}
                   <Link
                     href="/applications/new"
-                    className="text-[#0F766E] font-semibold underline underline-offset-2"
+                    className="text-primary font-semibold underline underline-offset-2"
                   >
                     Add an application
                   </Link>{" "}

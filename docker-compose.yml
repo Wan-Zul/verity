@@ -1,0 +1,61 @@
+services:
+  # Next.js app: UI + API routes in one container (per DESIGN.md).
+  # Reaches Ollama on the Windows host via host.docker.internal.
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql://verity:${POSTGRES_PASSWORD:-veritylocal}@db:5432/verity
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    # No ports published: only the proxy is reachable from outside.
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=verity
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-veritylocal}
+      - POSTGRES_DB=verity
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verity -d verity"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No ports published: the database is only reachable from the compose network.
+
+  # Reverse proxy — the ONLY service exposed publicly (via the Cloudflare tunnel).
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+
+  # Cloudflare Tunnel: the public HTTPS hostname -> proxy:80.
+  # Token lives in .env (CF_TUNNEL_TOKEN); see README for setup.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CF_TUNNEL_TOKEN}
+    depends_on:
+      - proxy
+
+volumes:
+  pgdata:
+    name: verity_pgdata
+  caddy_data:

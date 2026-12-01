@@ -1,7 +1,7 @@
 // The single AI gateway. No other module may call the Ilmu API or Ollama directly.
 // Provider order: Ilmu Chat API (primary) → local Ollama (fallback), per SPEC §8.
 
-const ILMU_BASE_URL = process.env.ILMU_BASE_URL ?? "";
+const ILMU_API_BASE_URL = process.env.ILMU_API_BASE_URL ?? "";
 const ILMU_API_KEY = process.env.ILMU_API_KEY ?? "";
 const ILMU_MODEL = process.env.ILMU_MODEL ?? "";
 const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL ?? "http://host.docker.internal:11434";
@@ -40,10 +40,10 @@ interface ProviderConfig {
 
 function providers(): ProviderConfig[] {
   const list: ProviderConfig[] = [];
-  if (ILMU_BASE_URL && ILMU_API_KEY && ILMU_MODEL) {
+  if (ILMU_API_BASE_URL && ILMU_API_KEY && ILMU_MODEL) {
     list.push({
       name: "ilmu",
-      url: `${ILMU_BASE_URL.replace(/\/$/, "")}/chat/completions`,
+      url: `${ILMU_API_BASE_URL.replace(/\/$/, "")}/chat/completions`,
       model: ILMU_MODEL,
       headers: {
         "Content-Type": "application/json",
@@ -201,7 +201,7 @@ export async function runAI<T>(args: {
 
 export function aiStatus() {
   return {
-    ilmuConfigured: Boolean(ILMU_BASE_URL && ILMU_API_KEY && ILMU_MODEL),
+    ilmuConfigured: Boolean(ILMU_API_BASE_URL && ILMU_API_KEY && ILMU_MODEL),
     ollamaConfigured: process.env.OLLAMA_ENABLED !== "false",
     ollamaUrl: OLLAMA_BASE_URL,
     ilmuModel: ILMU_MODEL || null,

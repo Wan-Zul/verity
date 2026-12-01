@@ -144,7 +144,7 @@ function TailoredInner() {
                 <li key={i} className="text-sm">
                   <span
                     className={`font-semibold ${
-                      t.role === "user" ? "text-foreground" : "text-[#0F766E]"
+                      t.role === "user" ? "text-foreground" : "text-primary"
                     }`}
                   >
                     {t.role === "user" ? "You: " : "Verity: "}
@@ -176,7 +176,7 @@ function TailoredInner() {
             }}
           />
           {error && (
-            <p role="alert" className="mt-2 text-sm text-[#C2410C] font-semibold">
+            <p role="alert" className="mt-2 text-sm text-warning font-semibold">
               {error}
             </p>
           )}
@@ -240,7 +240,7 @@ function TailoredInner() {
                 );
               })}
               <span className="flex-1" />
-              <a href="/api/export" className="text-sm font-semibold text-[#0F766E] px-3 py-2 rounded-lg hover:bg-primary/10 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <a href="/api/export" className="text-sm font-semibold text-primary px-3 py-2 rounded-lg hover:bg-primary/10 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Export as PDF
               </a>
             </div>
