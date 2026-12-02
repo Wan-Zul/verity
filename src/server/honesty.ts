@@ -11,6 +11,7 @@
 
 import { ProfileItem } from "./cv-parser";
 import { TailoredCV } from "./schemas";
+import { claimWords, numbersIn, unproven, tokenSet } from "./claims";
 
 export interface ValidatedBullet {
   text: string;
@@ -28,41 +29,6 @@ export interface HonestyResult {
   validBullets: ValidatedBullet[];
   droppedBullets: DroppedBullet[];
   validatedSkills: string[];
-}
-
-const STOPWORDS = new Set([
-  "the", "and", "for", "with", "from", "that", "this", "into", "over", "your",
-  "our", "was", "were", "are", "have", "has", "had", "cutting", "raising",
-  "daily", "weekly", "production", "internal", "service", "services", "used",
-  "team", "work", "new", "including", "across", "through", "per", "plus",
-  "led", "built", "wrote", "made", "did", "each", "than", "when", "them",
-  "they", "will", "would", "also", "more", "most", "some", "such", "very",
-  "students", "member", "members", "system", "systems", "using", "based",
-]);
-
-function claimWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9+#./ -]+/g, " ")
-    .split(/\s+/)
-    .filter(
-      (w) =>
-        w.length > 2 &&
-        !STOPWORDS.has(w) &&
-        !/^\d+$/.test(w) &&
-        !/^(19|20)\d{2}$/.test(w)
-    );
-}
-
-function numbersIn(text: string): string[] {
-  return (text.match(/\d+(?:[.,]\d+)?%?/g) ?? []).map((n) =>
-    n.replace(/[.,%]/g, (m) => (m === "%" ? "" : "."))
-  );
-}
-
-function missingWords(haystack: string, needles: string[]): string[] {
-  const lower = haystack.toLowerCase();
-  return needles.filter((n) => !lower.includes(n.toLowerCase()));
 }
 
 export function validateTailoredCV(
@@ -91,7 +57,8 @@ export function validateTailoredCV(
     }
 
     const sourceText = sources.map((s) => s.text).join(" ");
-    const unprovenWords = missingWords(sourceText, claimWords(b.text));
+    const sourceTokens = tokenSet(sourceText);
+    const unprovenWords = unproven(claimWords(b.text), sourceTokens);
     if (unprovenWords.length > 0) {
       dropped.push({
         text: b.text,
@@ -101,9 +68,8 @@ export function validateTailoredCV(
       continue;
     }
 
-    const unprovenNums = numbersIn(b.text).filter(
-      (n) => !sourceText.includes(n) && !sourceText.includes(n.replace(/\./g, ","))
-    );
+    const sourceNumbers = new Set(numbersIn(sourceText));
+    const unprovenNums = unproven(numbersIn(b.text), sourceNumbers);
     if (unprovenNums.length > 0) {
       dropped.push({
         text: b.text,
@@ -133,19 +99,21 @@ export function computeGaps(
   items: ProfileItem[],
   validBullets: ValidatedBullet[]
 ): ComputedGap[] {
+  const bulletTokens = validBullets.map((b) => tokenSet(b.text));
+  const itemTokens = items.map((i) => tokenSet(i.text));
   return requirements.map((requirement) => {
     // Keep short but meaningful tokens too (e.g. "git", "sql") — only drop
     // pure stopwords and bare years.
     const kws = claimWords(requirement).filter((w) => w.length > 2 && !/^\d+$/.test(w));
-    const coveringBullet = validBullets.find((b) =>
-      kws.length > 0 && kws.some((k) => b.text.toLowerCase().includes(k))
+    const coveringIdx = bulletTokens.findIndex((t) =>
+      kws.length > 0 && kws.some((k) => t.has(k))
     );
-    if (coveringBullet) {
-      return { requirement, status: "matched" as const, sourceIds: coveringBullet.sourceIds };
+    if (coveringIdx >= 0) {
+      return { requirement, status: "matched" as const, sourceIds: validBullets[coveringIdx].sourceIds };
     }
 
-    const coveringItems = items.filter((i) =>
-      kws.length > 0 && kws.some((k) => i.text.toLowerCase().includes(k))
+    const coveringItems = items.filter((_, i) =>
+      kws.length > 0 && kws.some((k) => itemTokens[i].has(k))
     );
     if (coveringItems.length > 0) {
       return {
