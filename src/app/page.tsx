@@ -37,8 +37,8 @@ export default function Landing() {
             <Link href="/demo" className="btn-primary text-center">
               Try the demo
             </Link>
-            <Link href="/tailor" className="btn-secondary text-center">
-              Tailor my CV
+            <Link href="/signup" className="btn-secondary text-center">
+              Create my profile
             </Link>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">

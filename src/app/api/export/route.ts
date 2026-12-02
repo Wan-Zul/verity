@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
 </head>
 <body>
 <div class="noprint">This CV opens in print view. Choose "Save as PDF" to export it (text stays selectable).
-<a href="/tailor">Back to Verity</a></div>
+<a href="/tracker">Back to Verity</a></div>
 <h1>${esc(user.name)}</h1>
 <p class="sub">${esc(body.headline)}</p>
 <p class="contact">${[profile?.location, profile?.email ?? user.email, profile?.phone]

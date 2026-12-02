@@ -96,7 +96,7 @@ export default function LoginPage() {
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
           Or{" "}
-          <Link href="/tailored" className="text-primary font-semibold underline underline-offset-2">
+          <Link href="/demo" className="text-primary font-semibold underline underline-offset-2">
             try the demo without an account
           </Link>
           .
