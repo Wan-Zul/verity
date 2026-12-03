@@ -4,8 +4,10 @@ import { ClipboardEvent, DragEvent, FormEvent, ReactNode, Suspense, useEffect, u
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Check, ImagePlus, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, Check, Download, ImagePlus, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Loading, Skeleton } from "@/components/Skeleton";
+import { ResumeSheet } from "@/components/resume/ResumeSheet";
+import type { ResumeDoc } from "@/lib/resume-doc";
 import { APPLICATION_STATUSES } from "@/lib/status";
 
 // Add or edit one tracked job. The user pastes the ad text (or, as a fallback,
@@ -154,6 +156,7 @@ function JobFormInner() {
   const [needsProfile, setNeedsProfile] = useState(false);
   const [tailored, setTailored] = useState<TailorResult | null>(null);
   const [hadResume, setHadResume] = useState(false);
+  const [resume, setResume] = useState<{ doc: ResumeDoc; hasPhoto: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -161,7 +164,8 @@ function JobFormInner() {
     if (!editId) return;
     fetch("/api/applications?id=" + editId)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(({ application: a }) => {
+      .then(({ application: a, resumeDoc, hasPhoto }) => {
+        if (resumeDoc) setResume({ doc: resumeDoc, hasPhoto });
         setForm({
           role: a.role,
           company: a.company,
@@ -308,6 +312,9 @@ function JobFormInner() {
       if (!res.ok) throw new Error(d.error ?? "The AI couldn't tailor your resume. Try again.");
       setTailored(d);
       setNote(null);
+      // Show the finished resume on this page; if this fails the summary card still shows.
+      const full = await fetch("/api/applications?id=" + appId).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (full?.resumeDoc) setResume({ doc: full.resumeDoc, hasPhoto: full.hasPhoto });
     } catch (e) {
       setNote(null);
       setError(e instanceof Error ? e.message : "The AI couldn't tailor your resume. Try again.");
@@ -472,7 +479,8 @@ function JobFormInner() {
         </div>
 
         {/* Side panel: AI tailoring + save */}
-        <aside className="space-y-4 lg:sticky lg:top-6">
+        {/* Not sticky once the resume is shown: it's taller than the screen */}
+        <aside className={`space-y-4 ${resume ? "" : "lg:sticky lg:top-6"}`}>
           <section className="card-surface p-6" aria-labelledby="tailor-h">
             <h2 id="tailor-h" className="flex items-center gap-2 font-semibold text-foreground">
               <Sparkles size={18} className="text-accent" aria-hidden="true" /> Tailor my resume
@@ -502,16 +510,11 @@ function JobFormInner() {
                     <p className="mt-1 text-muted-foreground">
                       {tailored.cv.bullets.length} bullet{tailored.cv.bullets.length === 1 ? "" : "s"} · covers {covered} of {tailored.gaps.length} requirements
                     </p>
-                    {id && (
-                      <Link href={`/applications/${id}`} className="focus-ring mt-2 inline-block rounded font-semibold text-primary hover:underline">
-                        Preview the resume
-                      </Link>
-                    )}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
-            {hadResume && !tailored && <p className="mt-3 text-sm text-muted-foreground">This job already has a tailored resume.</p>}
+            {hadResume && !tailored && !resume && <p className="mt-3 text-sm text-muted-foreground">This job already has a tailored resume.</p>}
           </section>
 
           {note && busy !== "tailor" && (
@@ -545,6 +548,28 @@ function JobFormInner() {
               Cancel
             </Link>
           </div>
+          <AnimatePresence>
+            {resume && id && busy !== "tailor" && (
+              <motion.section key="resume" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} aria-labelledby="resume-h">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 id="resume-h" className="text-sm font-semibold text-foreground">
+                    Your tailored resume
+                  </h2>
+                  <div className="flex items-center gap-3 text-sm font-semibold">
+                    <a href={`/api/resume/pdf?applicationId=${id}`} className="focus-ring inline-flex items-center gap-1 rounded text-primary hover:underline">
+                      <Download size={14} aria-hidden="true" /> PDF
+                    </a>
+                    <Link href={`/applications/${id}`} className="focus-ring rounded text-muted-foreground hover:text-foreground hover:underline">
+                      Full view
+                    </Link>
+                  </div>
+                </div>
+                <div className="max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain rounded-md">
+                  <ResumeSheet doc={resume.doc} photoUrl={resume.hasPhoto ? "/api/profile/photo" : null} className="!p-5 text-[12px]" />
+                </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
         </aside>
       </form>
     </div>
