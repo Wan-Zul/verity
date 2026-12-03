@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Link2, Loader2, Check, Bell } from "lucide-react";
+import { Link2, Loader2, Check, Bell, ArrowLeft, FileCheck2 } from "lucide-react";
 
 // The unified application flow:
 //   Step 1 — job details (form + import from link)
@@ -98,6 +98,7 @@ function NewApplicationInner() {
   const [adText, setAdText] = useState("");
   const [tailoring, setTailoring] = useState(false);
   const [tailorError, setTailorError] = useState<string | null>(null);
+  const [needsProfile, setNeedsProfile] = useState(false);
   const [result, setResult] = useState<TailorResponse | null>(null);
   const [gapAnswers, setGapAnswers] = useState<Record<string, string>>({});
   const [markingApplied, setMarkingApplied] = useState(false);
@@ -221,6 +222,7 @@ function NewApplicationInner() {
       .map(([requirement, answer]) => ({ requirement, answer: answer.trim() }));
     setTailoring(true);
     setTailorError(null);
+    setNeedsProfile(false);
     try {
       const res = await fetch("/api/tailor", {
         method: "POST",
@@ -233,6 +235,8 @@ function NewApplicationInner() {
         }),
       });
       const data = await res.json();
+      // 422 here means the profile has nothing to tailor from: send them to build it
+      if (res.status === 422 && /profile/i.test(data.error ?? "")) setNeedsProfile(true);
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       setResult(data);
       if (saveAnswers) setGapAnswers({});
@@ -343,7 +347,7 @@ function NewApplicationInner() {
     ids
       .map((id) => result?.profileItems.find((p) => p.id === id))
       .filter(Boolean)
-      .map((p) => `${p!.id}: ${p!.title}${p!.org ? `, ${p!.org}` : ""}`)
+      .map((p) => `${p!.title}${p!.org ? `, ${p!.org}` : ""}`)
       .join("; ");
 
   void router;
@@ -351,10 +355,10 @@ function NewApplicationInner() {
   // ------------------------------------------------------------------ steps
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <Link href="/tracker" className="text-sm font-semibold text-primary hover:underline underline-offset-2">
-        Back to tracker
+      <Link href="/tracker" className="focus-ring inline-flex items-center gap-1.5 rounded text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <ArrowLeft size={16} aria-hidden="true" /> Back to tracker
       </Link>
-      <h1 className="text-2xl md:text-[28px] font-bold text-foreground mt-2">
+      <h1 className="text-2xl font-bold text-foreground mt-3">
         {step === "details" ? "Add an application" : `${company || "Your application"}${role ? ` — ${role}` : ""}`}
       </h1>
       <p className="mt-2 text-muted-foreground">
@@ -363,6 +367,31 @@ function NewApplicationInner() {
         {step === "created" && "Application saved as Pending — the resume hasn't been sent yet."}
         {step === "tailor" && "Verity adjusts your resume for this job from your saved profile."}
       </p>
+
+      {/* Where you are in the flow */}
+      <ol aria-label="Progress" className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        {(["Job details", "Tailor", "Review and export"] as const).map((label, i) => {
+          const current = step === "details" ? 0 : step === "created" || !result ? 1 : 2;
+          const state = i < current ? "done" : i === current ? "current" : "todo";
+          return (
+            <li key={label} className="flex items-center gap-3" aria-current={state === "current" ? "step" : undefined}>
+              <span
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ${
+                  state === "done"
+                    ? "bg-accent/20 text-accent-ink"
+                    : state === "current"
+                      ? "bg-primary text-on-primary"
+                      : "border border-border text-muted-foreground"
+                }`}
+              >
+                {state === "done" ? <Check size={14} aria-label="Done" /> : i + 1}
+              </span>
+              <span className={state === "todo" ? "text-muted-foreground" : "font-semibold text-foreground"}>{label}</span>
+              {i < 2 && <span aria-hidden="true" className="h-px w-6 bg-border sm:w-10" />}
+            </li>
+          );
+        })}
+      </ol>
 
       {error && (
         <p role="alert" className="mt-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
@@ -388,8 +417,7 @@ function NewApplicationInner() {
 
           {drawerOpen && (
             <aside id="import-drawer" className="card-surface p-5 mt-6" aria-label="Import from job link">
-              <h2 className="font-bold text-foreground inline-flex items-center gap-2">
-                <Link2 size={18} aria-hidden="true" className="text-primary" />
+              <h2 className="font-bold text-foreground">
                 Import from link
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -406,7 +434,7 @@ function NewApplicationInner() {
                 autoComplete="off"
                 spellCheck={false}
                 className="field-input text-sm"
-                placeholder="https://careers.example.com/job/…"
+                placeholder="https://careers.example.com/job/"
                 value={jobUrl}
                 onChange={(e) => setJobUrl(e.target.value)}
               />
@@ -445,7 +473,7 @@ function NewApplicationInner() {
               </label>
               <input
                 id="company" name="company" type="text" autoComplete="off" className="field-input"
-                placeholder="e.g. PayNex Sdn Bhd…" value={company}
+                placeholder="e.g. PayNex Sdn Bhd" value={company}
                 onChange={(e) => setCompany(e.target.value)} required
               />
             </div>
@@ -455,7 +483,7 @@ function NewApplicationInner() {
               </label>
               <input
                 id="role" name="role" type="text" autoComplete="off" className="field-input"
-                placeholder="e.g. Backend Engineer (Graduate Programme)…" value={role}
+                placeholder="e.g. Backend Engineer (Graduate Programme)" value={role}
                 onChange={(e) => setRole(e.target.value)} required
               />
             </div>
@@ -474,7 +502,7 @@ function NewApplicationInner() {
               </label>
               <textarea
                 id="description" name="description" autoComplete="off" className="field-input min-h-40 text-base"
-                placeholder="Paste the job description or requirements — one per line…"
+                placeholder="Paste the job description or requirements — one per line"
                 value={description}
                 onChange={(e) => {
                   setDescription(e.target.value);
@@ -488,7 +516,7 @@ function NewApplicationInner() {
               </label>
               <input
                 id="notes" name="notes" type="text" autoComplete="off" className="field-input"
-                placeholder="e.g. Referral from Aina, apply before finals…"
+                placeholder="e.g. Referral from Aina, apply before finals"
                 value={notes} onChange={(e) => setNotes(e.target.value)}
               />
             </div>
@@ -508,7 +536,7 @@ function NewApplicationInner() {
       {step === "created" && (
         <section className="card-surface p-6 mt-6" aria-label="Application created">
           <p className="text-foreground font-semibold inline-flex items-center gap-2">
-            <Check size={18} className="text-primary" aria-hidden="true" />
+            <Check size={18} className="text-accent-ink" aria-hidden="true" />
             Application saved. Status: Pending (resume not sent yet).
           </p>
           <div className="mt-4 flex flex-col sm:flex-row gap-4">
@@ -525,7 +553,7 @@ function NewApplicationInner() {
       {/* STEP 3 — tailor (resume / cover letter / interview prep) */}
       {step === "tailor" && (
         <>
-        <div role="tablist" aria-label="Application tools" className="mt-6 flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Application tools" className="mt-6 inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
           {([
             ["resume", "Resume"],
             ["letter", "Cover letter"],
@@ -537,7 +565,9 @@ function NewApplicationInner() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={tab === key ? "bg-primary/10 text-primary px-4 py-2 rounded-lg font-semibold text-base cursor-pointer" : "text-foreground hover:bg-muted px-4 py-2 rounded-lg font-semibold text-base cursor-pointer"}
+              className={`focus-ring min-h-[40px] rounded-md px-4 py-2 text-base font-semibold transition-colors duration-200 cursor-pointer ${
+                tab === key ? "bg-surface text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"
+              }`}
             >
               {label}
             </button>
@@ -546,9 +576,14 @@ function NewApplicationInner() {
         <div className={tab === "resume" ? "mt-6 grid lg:grid-cols-[1fr_380px] gap-6 items-start" : "hidden"}>
           <section aria-label="Tailored resume">
             {tailorError && (
-              <p role="alert" className="mb-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
-                {tailorError}
-              </p>
+              <div role="alert" className="mb-4 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-foreground">
+                <p>{tailorError}</p>
+                {needsProfile && (
+                  <Link href="/profile" className="btn-primary mt-3 !py-2">
+                    Build my profile first
+                  </Link>
+                )}
+              </div>
             )}
 
             {!result && (
@@ -558,7 +593,7 @@ function NewApplicationInner() {
                 </label>
                 <textarea
                   id="ad" name="ad" autoComplete="off" className="field-input min-h-56 touch-manipulation"
-                  placeholder="Paste or edit the job ad / requirements…"
+                  placeholder="Paste or edit the job ad / requirements"
                   value={adText} onChange={(e) => setAdText(e.target.value)}
                 />
                 <button
@@ -575,21 +610,21 @@ function NewApplicationInner() {
             )}
 
             {result && (
-              <div className="card-surface shadow-soft p-6 sm:p-8">
+              <div className="paper rounded-md border border-border bg-surface p-6 shadow-paper sm:p-8">
                 <div className="border-b border-border pb-4">
                   <h2 className="text-lg font-bold text-foreground">{result.cv.headline}</h2>
                   <p className="text-sm text-muted-foreground mt-1">
                     {result.job.role ?? role} — {result.job.company ?? company}
-                    {result.job.deadline ? ` · apply by ${result.job.deadline}` : ""}
+                    {result.job.deadline ? `, apply by ${result.job.deadline}` : ""}
                   </p>
                 </div>
                 <p className="mt-4 text-foreground">{result.cv.summary}</p>
                 <ul className="mt-4 space-y-4">
                   {result.cv.bullets.map((b, i) => (
-                    <li key={i} className="rise border-l-4 border-primary pl-4" style={{ animationDelay: `${i * 120}ms` }}>
+                    <li key={i} className="border-l-[3px] border-foreground pl-4">
                       <p className="text-foreground">{b.text}</p>
-                      <p className="mt-1 text-sm font-semibold text-primary">
-                        Sources: {itemLabel(b.sourceIds)}
+                      <p className="source-line">
+                        <FileCheck2 size={14} aria-hidden="true" /> From: {itemLabel(b.sourceIds)}
                       </p>
                     </li>
                   ))}
@@ -603,7 +638,7 @@ function NewApplicationInner() {
                       {result.cv.droppedBullets.map((b, i) => (
                         <li key={i} className="border-l-4 border-warning pl-4">
                           <p className="text-sm text-muted-foreground">{b.text}</p>
-                          <p className="text-xs text-warning font-semibold">{b.reason}</p>
+                          <p className="text-sm text-warning font-semibold">{b.reason}</p>
                         </li>
                       ))}
                     </ul>
@@ -682,7 +717,7 @@ function NewApplicationInner() {
                         </span>
                       </div>
                       {g.sourceIds.length > 0 && (
-                        <p className="mt-2 text-xs font-semibold text-primary">
+                        <p className="mt-2 text-sm font-semibold text-primary">
                           {itemLabel(g.sourceIds)}
                         </p>
                       )}
@@ -694,13 +729,13 @@ function NewApplicationInner() {
                           <textarea
                             id={`gap-${i}`} name={`gap-${i}`} autoComplete="off"
                             className="field-input mt-2 min-h-20 text-base touch-manipulation"
-                            placeholder="e.g. I used RabbitMQ in my internship to…"
+                            placeholder="e.g. I used RabbitMQ in my internship to"
                             value={gapAnswers[g.requirement] ?? ""}
                             onChange={(e) =>
                               setGapAnswers((a) => ({ ...a, [g.requirement]: e.target.value }))
                             }
                           />
-                          <p className="mt-2 text-xs text-muted-foreground">
+                          <p className="mt-2 text-sm text-muted-foreground">
                             Skip it and it stays listed as missing — nothing is invented.
                           </p>
                         </div>
@@ -723,9 +758,9 @@ function NewApplicationInner() {
               >
                 {tailoring ? "Regenerating…" : "Regenerate"}
               </button>
-              <p className="mt-4 text-xs text-muted-foreground">
-                AI provider: {result.ai.source}
-                {result.ai.fallbackUsed ? " (fallback)" : ""} · {result.ai.latencyMs}ms
+              <p className="mt-4 text-sm text-muted-foreground">
+                Drafted by {result.ai.source}
+                {result.ai.fallbackUsed ? " (backup model)" : ""} in {(result.ai.latencyMs / 1000).toFixed(1)} s.
               </p>
             </aside>
           )}
@@ -778,7 +813,9 @@ function NewApplicationInner() {
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={generateLetter}
+                    onClick={() => {
+                      if (window.confirm("Rewrite the letter? Your edits will be replaced.")) generateLetter();
+                    }}
                     disabled={letterLoading}
                   >
                     Rewrite
@@ -838,7 +875,7 @@ function NewApplicationInner() {
                         name={"prep-" + i}
                         aria-label="Your answer"
                         className="field-input mt-2 min-h-24 text-base"
-                        placeholder="Write or paste your answer…"
+                        placeholder="Write or paste your answer"
                         value={q.freeAnswer ?? ""}
                         onChange={(e) => {
                           setPrepQuestions((qs) =>
@@ -862,7 +899,9 @@ function NewApplicationInner() {
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={generatePrep}
+                    onClick={() => {
+                      if (window.confirm("Regenerate the questions? Your edited answers will be replaced.")) generatePrep();
+                    }}
                     disabled={prepLoading}
                   >
                     Regenerate

@@ -1,5 +1,10 @@
 # Design direction: "Evidence"
 
+> **2026-12-03:** colour, type and dark mode are now defined in
+> `design-system/verity/MASTER.md` (brand palette, Inter, light + dark themes).
+> Dark mode is in scope at the owner's request. The concept, copy and layout rules
+> below still apply.
+
 This replaces `design-system/verity/` (teal/orange, Plus Jakarta Sans), which
 the code never used. Briefs U1–U6 follow this page. When a brief and this page
 disagree, this page wins. Ask before changing anything here.

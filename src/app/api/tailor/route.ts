@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Your profile is empty. Add your experience on the Profile page first, or paste your CV text here.",
+          "Your profile is empty. Add your experience on the Profile page first.",
       },
       { status: 422 }
     );

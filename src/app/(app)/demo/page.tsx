@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { FileCheck2, Loader2 } from "lucide-react";
 
 // AC7 demo mode: a first-time visitor reaches a tailored CV result with no
 // signup and no personal data (built-in sample profile + sample job ad).
@@ -68,14 +68,14 @@ export default function DemoPage() {
     ids
       .map((id) => result?.profileItems.find((p) => p.id === id))
       .filter(Boolean)
-      .map((p) => `${p!.id}: ${p!.title}${p!.org ? `, ${p!.org}` : ""}`)
+      .map((p) => `${p!.title}${p!.org ? `, ${p!.org}` : ""}`)
       .join("; ");
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-[28px] font-bold text-foreground">Demo</h1>
+          <h1 className="text-2xl font-bold text-foreground">Demo</h1>
           <p className="mt-2 text-muted-foreground max-w-xl">
             A sample profile, tailored for a sample job. This is exactly what
             Verity does with your real profile — every bullet traceable,
@@ -84,10 +84,7 @@ export default function DemoPage() {
         </div>
         <div className="flex flex-col sm:flex-row gap-4">
           <Link href="/signup" className="btn-primary text-center">
-            Create my account
-          </Link>
-          <Link href="/login" className="btn-secondary text-center">
-            Log in
+            Create my profile
           </Link>
         </div>
       </div>
@@ -110,21 +107,21 @@ export default function DemoPage() {
 
       {result && (
         <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-6 items-start">
-          <section aria-label="Sample tailored CV" className="card-surface shadow-soft p-6 sm:p-8">
+          <section aria-label="Sample tailored resume" className="paper rounded-md border border-border bg-surface p-6 shadow-paper sm:p-8">
             <div className="border-b border-border pb-4">
               <h2 className="text-lg font-bold text-foreground">{result.cv.headline}</h2>
               <p className="text-sm text-muted-foreground mt-1">
                 {result.job.role} — {result.job.company}
-                {result.job.deadline ? ` · apply by ${result.job.deadline}` : ""}
+                {result.job.deadline ? `, apply by ${result.job.deadline}` : ""}
               </p>
             </div>
             <p className="mt-4 text-foreground">{result.cv.summary}</p>
             <ul className="mt-4 space-y-4">
               {result.cv.bullets.map((b, i) => (
-                <li key={i} className="rise border-l-4 border-primary pl-4" style={{ animationDelay: `${i * 120}ms` }}>
+                <li key={i} className="border-l-[3px] border-foreground pl-4">
                   <p className="text-foreground">{b.text}</p>
-                  <p className="mt-1 text-sm font-semibold text-primary">
-                    Sources: {itemLabel(b.sourceIds)}
+                  <p className="source-line">
+                    <FileCheck2 size={14} aria-hidden="true" /> From: {itemLabel(b.sourceIds)}
                   </p>
                 </li>
               ))}
@@ -160,7 +157,7 @@ export default function DemoPage() {
                       </span>
                     </div>
                     {g.sourceIds.length > 0 && (
-                      <p className="mt-2 text-xs font-semibold text-primary">
+                      <p className="mt-2 text-sm font-semibold text-primary">
                         {itemLabel(g.sourceIds)}
                       </p>
                     )}
@@ -168,12 +165,24 @@ export default function DemoPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-xs text-muted-foreground">
-              AI provider: {result.ai.source}
-              {result.ai.fallbackUsed ? " (fallback)" : ""} · {result.ai.latencyMs}ms
+            <p className="mt-4 text-sm text-muted-foreground">
+              Drafted by {result.ai.source}
+              {result.ai.fallbackUsed ? " (backup model)" : ""} in {(result.ai.latencyMs / 1000).toFixed(1)} s.
             </p>
           </aside>
         </div>
+      )}
+
+      {result && (
+        <section className="mt-10 flex flex-col gap-4 rounded-xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:justify-between dark:bg-surface dark:text-foreground">
+          <div>
+            <h2 className="text-xl font-bold">Now do this with your real experience</h2>
+            <p className="mt-1 text-white/75 dark:text-muted-foreground">Build your profile once and tailor it to every job you apply for.</p>
+          </div>
+          <Link href="/signup" className="focus-ring inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-accent px-6 py-3 font-semibold text-navy hover:opacity-90">
+            Create my profile
+          </Link>
+        </section>
       )}
     </div>
   );

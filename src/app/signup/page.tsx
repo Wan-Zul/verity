@@ -3,6 +3,8 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthFrame } from "@/components/layout/AuthFrame";
+import { safeNext } from "@/lib/safe-next";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -16,7 +18,7 @@ export default function SignupPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (name.trim().length < 2) {
-      setError("Enter your name — it goes on your CV.");
+      setError("Enter your name — it goes on your resume.");
       return;
     }
     if (!email.includes("@")) {
@@ -41,7 +43,7 @@ export default function SignupPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-      router.push("/tracker");
+      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), "/profile?welcome=1"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setLoading(false);
@@ -49,12 +51,10 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 sm:px-6 py-12 md:py-20">
-      <div className="card-surface shadow-md p-6 sm:p-8">
-        <h1 className="text-2xl font-bold text-foreground">Create your account</h1>
-        <p className="mt-2 text-muted-foreground">
-          Tell your story once. Verity tailors it to every job, honestly.
-        </p>
+    <AuthFrame
+      title="Create your profile"
+      intro="Tell your story once. Verity tailors it to every job, honestly."
+    >
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
           <div>
@@ -67,7 +67,7 @@ export default function SignupPage() {
               type="text"
               autoComplete="name"
               className="field-input"
-              placeholder="e.g. Nurul Iman binti Ahmad…"
+              placeholder="e.g. Nurul Iman binti Ahmad"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -84,7 +84,7 @@ export default function SignupPage() {
               autoComplete="email"
               spellCheck={false}
               className="field-input"
-              placeholder="you@example.com…"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -100,7 +100,7 @@ export default function SignupPage() {
               type="password"
               autoComplete="new-password"
               className="field-input"
-              placeholder="At least 6 characters…"
+              placeholder="At least 6 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -116,7 +116,7 @@ export default function SignupPage() {
               type="password"
               autoComplete="new-password"
               className="field-input"
-              placeholder="Same password again…"
+              
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               required
@@ -130,7 +130,7 @@ export default function SignupPage() {
           )}
 
           <button type="submit" className="btn-primary w-full" disabled={loading}>
-            {loading ? "Creating account…" : "Create account"}
+            {loading ? "Creating account…" : "Create my profile"}
           </button>
         </form>
 
@@ -140,7 +140,6 @@ export default function SignupPage() {
             Log in
           </Link>
         </p>
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

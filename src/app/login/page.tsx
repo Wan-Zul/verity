@@ -3,6 +3,8 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthFrame } from "@/components/layout/AuthFrame";
+import { safeNext } from "@/lib/safe-next";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +29,7 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-      router.push("/tracker");
+      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), "/tracker"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setLoading(false);
@@ -35,12 +37,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 sm:px-6 py-12 md:py-20">
-      <div className="card-surface shadow-md p-6 sm:p-8">
-        <h1 className="text-2xl font-bold text-foreground">Welcome back</h1>
-        <p className="mt-2 text-muted-foreground">
-          Log in to tailor your CV and track your applications.
-        </p>
+    <AuthFrame
+      title="Welcome back"
+      intro="Log in to tailor your resume and track your applications."
+    >
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
           <div>
@@ -54,7 +54,7 @@ export default function LoginPage() {
               autoComplete="email"
               spellCheck={false}
               className="field-input"
-              placeholder="you@example.com…"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -70,7 +70,7 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               className="field-input"
-              placeholder="Your password…"
+              
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -101,7 +101,6 @@ export default function LoginPage() {
           </Link>
           .
         </p>
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -9,31 +9,44 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Verity — your real story, tailored to every job",
+  title: "Verity: every line on your resume, backed by something you did",
   description:
     "Tell your story once. Verity tailors it to every job, honestly, and keeps track of every application.",
-  themeColor: "#F8F9FC",
   icons: {
-    icon: [
-      {
-        url: "/brand/favicon.svg",
-        type: "image/svg+xml",
-      },
-    ],
+    icon: [{ url: "/brand/favicon.svg", type: "image/svg+xml" }],
   },
 };
 
-// No global top bar: the landing page renders its own header, and the app
-// pages use the AppShell sidebar (with its own mobile top bar).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F8F9FC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A1428" },
+  ],
+};
+
+// Applies the saved theme before first paint so dark mode never flashes light.
+const themeScript = `try{var t=localStorage.getItem("verity-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+
+// No global top bar or <main>: the landing and auth pages render their own
+// header and <main>, and the app pages use the AppShell.
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={`${inter.variable} antialiased min-h-screen flex flex-col`}>
-        <main className="flex-1">{children}</main>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:font-semibold focus:text-on-primary"
+        >
+          Skip to content
+        </a>
+        {children}
       </body>
     </html>
   );

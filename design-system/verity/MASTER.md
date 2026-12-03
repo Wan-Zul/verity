@@ -1,216 +1,92 @@
-# Design System Master File
+# Verity design system (MASTER)
 
-> **LOGIC:** When building a specific page, first check `design-system/pages/[page-name].md`.
-> If that file exists, its rules **override** this Master file.
-> If not, strictly follow the rules below.
+Single source for colour, type, spacing, components and theming. Code lives in
+`src/app/globals.css` (token values) and `tailwind.config.ts` (class names).
+`docs/review/design-direction.md` still holds the "Evidence" concept, copy rules
+and layout notes; where the two disagree on colour, type or dark mode, this file wins.
 
----
+Style: minimal, Swiss-leaning, spacious. Navy carries authority, gold marks
+achievement and is used sparingly. Motion is subtle (200 ms colour/opacity,
+one stagger on the sample resume), and off under `prefers-reduced-motion`.
 
-**Project:** Verity
-**Generated:** 2026-12-01 13:59:52
-**Category:** Productivity Tool
-**Token files:** `tokens.json` (W3C Design Tokens Community Group JSON).
-Token files are master-level only; `--page` overrides do not emit tokens.
+## Brand palette
 
----
+| Name | Hex | Role |
+|---|---|---|
+| Deep Navy | `#0F1F3D` | Primary brand colour: text and primary buttons (light theme) |
+| Soft Gold | `#C9A24B` | Accent: logo swoosh, rules, active markers, primary button (dark theme) |
+| Cloud White | `#F8F9FC` | Page background (light) |
+| Pure White | `#FFFFFF` | Cards, forms, the resume paper |
+| Slate Grey | `#64748B` | Secondary text |
+| Light Border | `#E5EAF1` | Dividers, input borders |
 
-## Global Rules
+## Semantic tokens (Tailwind class → variable)
 
-### Color Palette
+Every colour class resolves to an RGB-channel variable, so `bg-primary/10` works.
+Pages only use the semantic classes; raw hex lives in `globals.css` only.
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#0D9488` | `--color-primary` |
-| On Primary | `#000000` | `--color-on-primary` |
-| Secondary | `#14B8A6` | `--color-secondary` |
-| On Secondary | `#0F172A` | `--color-on-secondary` |
-| Accent/CTA | `#EA580C` | `--color-accent` |
-| On Accent/CTA | `#000000` | `--color-on-accent` |
-| Background | `#F0FDFA` | `--color-background` |
-| Foreground | `#134E4A` | `--color-foreground` |
-| Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#134E4A` | `--color-card-foreground` |
-| Muted | `#E8F1F4` | `--color-muted` |
-| Muted Foreground | `#475569` | `--color-muted-foreground` |
-| Border | `#99F6E4` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#0D9488` | `--color-ring` |
+| Class | Light | Dark | Use |
+|---|---|---|---|
+| `background` | `#F8F9FC` | `#0A1428` | Page |
+| `surface`, `card`, `secondary` | `#FFFFFF` | `#111F3A` | Panels, inputs, cards |
+| `muted` | `#F1F4F9` | `#1A2B4C` | Subtle fills, hover |
+| `border` | `#E5EAF1` | `#24375A` | Dividers, input borders |
+| `foreground`, `card-foreground`, `on-secondary` | `#0F1F3D` | `#E8EDF5` | Text |
+| `muted-foreground` | `#64748B` | `#94A3B8` | Secondary text |
+| `primary` / `on-primary` | navy / white | gold / navy | Primary button, active nav |
+| `accent` | `#C9A24B` | `#C9A24B` | Decorative gold (never small text on light) |
+| `accent-ink` | `#7A5A19` | `#E0C27A` | Small text that must read as gold |
+| `ring` | `#8A6D28` | `#C9A24B` | Focus ring (≥3:1 on page and surface) |
+| `warning` / `warning-bg` | `#B45309` / `#FDF3E7` | `#F5A524` / `#3A2812` | "Missing" states, always with the word |
 
-**Color Notes:** Teal focus + action orange [Accent adjusted from #F97316]
+`.paper` re-declares the light tokens: the resume sheet and the landing sample
+always read as white paper, in both themes. The PDF export stays light.
 
-### Typography
+## Theming
 
-- **Heading Font:** Plus Jakarta Sans
-- **Body Font:** Plus Jakarta Sans
-- **Mood:** friendly, modern, saas, clean, approachable, professional
-- **Google Fonts:** [Plus Jakarta Sans + Plus Jakarta Sans](https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap)
+- `darkMode: "class"`: `.dark` on `<html>`.
+- Choice stored in localStorage `verity-theme` = `light | dark | system`
+  (default `system`). An inline script in `<head>` applies it before paint.
+- Toggle: `src/components/ThemeToggle.tsx`, in the landing nav, app sidebar and Settings.
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
-```
+## Type
 
-### Spacing Variables
+Inter (next/font), one family. Sentence case; no all-caps eyebrows.
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+| Class | Size | Use |
+|---|---|---|
+| `text-sm` | 14 | Help text, meta (nothing smaller) |
+| `text-base` | 16 | Body, inputs, buttons |
+| `text-lg` | 18 | Lead paragraphs |
+| `text-xl` | 20 | Section titles in app |
+| `text-2xl` | 24 | App page titles |
+| `text-3xl`–`text-5xl` | 30–48 | Landing headings only |
 
-### Shadow Depths
+Body copy max ~70 characters (`max-w-prose` / `max-w-xl`).
 
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
-| `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
+## Spacing and shape
 
----
+- 8 px scale: 2, 4, 6, 8, 12, 16, 24 (Tailwind units). Sections on landing: `py-16 md:py-24`.
+- Radius: buttons/inputs `rounded-lg`, panels `rounded-xl`, chips `rounded-full`, paper `rounded-md`.
+- Shadow: `shadow-soft` on cards, `shadow-paper` on the resume sheet only.
 
-## Component Specs
+## Components (`globals.css` `@layer components`)
 
-### Buttons
+- `.btn-primary`, `.btn-secondary`, `.btn-ghost`: 44 px min height, visible focus ring.
+- `.card-surface`: bordered panel with soft shadow.
+- `.field-input`: 44 px+, border, focus ring.
+- `.chip`, `.chip-navy`, `.chip-gold`, `.chip-muted`.
+- `.focus-ring`: shared focus utility.
+- `Logo` (`src/components/Logo.tsx`): V-check mark, navy stroke uses `currentColor`.
 
-```css
-/* Primary Button */
-.btn-primary {
-  background: #EA580C;
-  color: #000000;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
+## States
 
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
+Every data view has loading ("Loading…" in `text-muted-foreground`), empty
+(what it is + one primary action) and error (what happened + what to do) states.
+Destructive actions confirm first.
 
-/* Secondary Button */
-.btn-secondary {
-  background: transparent;
-  color: #134E4A;
-  border: 2px solid #0D9488;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-```
+## Don'ts
 
-### Cards
-
-```css
-.card {
-  background: #F0FDFA;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: all 200ms ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-2px);
-}
-```
-
-### Inputs
-
-```css
-.input {
-  padding: 12px 16px;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  font-size: 16px;
-  transition: border-color 200ms ease;
-}
-
-.input:focus {
-  border-color: #0D9488;
-  outline: none;
-  box-shadow: 0 0 0 3px #0D948820;
-}
-```
-
-### Modals
-
-```css
-.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal {
-  background: white;
-  border-radius: 16px;
-  padding: 32px;
-  box-shadow: var(--shadow-xl);
-  max-width: 500px;
-  width: 90%;
-}
-```
-
----
-
-## Style Guidelines
-
-**Style:** Flat Design
-
-**Keywords:** 2D, minimalist, bold colors, no shadows, clean lines, simple shapes, typography-focused, modern, icon-heavy
-
-**Best For:** Web apps, mobile apps, cross-platform, startup MVPs, user-friendly, SaaS, dashboards, corporate
-
-**Key Effects:** No gradients/shadows, simple hover (color/opacity shift), fast loading, clean transitions (150-200ms ease), minimal icons
-
-### Page Pattern
-
-**Pattern Name:** Product Demo + Features
-
-- **Conversion Strategy:** Use an interactive demo only when it explains value better than static media. Provide captions, transcript, visible play/pause controls, and a non-video fallback; do not autoplay under reduced motion. Pause media when offscreen or hidden and keep the final product state available as static content.
-- **CTA Placement:** Video center + CTA right/bottom
-- **Section Order:** Hero > Product video/mockup (center) > Feature breakdown per section > Comparison (optional) > CTA
-
----
-
-## Anti-Patterns (Do NOT Use)
-
-- ❌ Complex onboarding
-- ❌ Slow performance
-
-### Additional Forbidden Patterns
-
-- ❌ **Emojis as icons** — Use SVG icons (Heroicons, Lucide, Simple Icons)
-- ❌ **Missing cursor:pointer** — All clickable elements must have cursor:pointer
-- ❌ **Layout-shifting hovers** — Avoid scale transforms that shift layout
-- ❌ **Low contrast text** — Maintain 4.5:1 minimum contrast ratio
-- ❌ **Instant state changes** — Always use transitions (150-300ms)
-- ❌ **Invisible focus states** — Focus states must be visible for a11y
-
----
-
-## Pre-Delivery Checklist
-
-Before delivering any UI code, verify:
-
-- [ ] No emojis used as icons (use SVG instead)
-- [ ] All icons from consistent icon set (Heroicons/Lucide)
-- [ ] `cursor-pointer` on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard navigation
-- [ ] `prefers-reduced-motion` respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-- [ ] No content hidden behind fixed navbars
-- [ ] No horizontal scroll on mobile
+- No internal ids (`E3`) in the UI. No emoji icons (lucide only).
+- Gold never as small text on light backgrounds; never colour alone for meaning.
+- No fake testimonials or numbers.

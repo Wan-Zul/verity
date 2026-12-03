@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpDown, Plus, Search, Bell, Trash2, Loader2 } from "lucide-react";
+import { ArrowUpDown, Plus, Search, Bell, Trash2, Loader2, CheckCircle2, Circle, ChevronRight } from "lucide-react";
 
 interface Application {
   id: string;
@@ -44,18 +44,31 @@ export default function TrackerPage() {
   const [sortAsc, setSortAsc] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [profileReady, setProfileReady] = useState<boolean | null>(null);
 
   function load() {
+    setLoadFailed(false);
     fetch("/api/applications")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Log in first."))))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
       .then((d) => setApps(d.applications))
-      .catch((e) => {
+      .catch(() => {
         setApps([]);
-        setError(e instanceof Error ? e.message : "Couldn't load applications.");
+        setLoadFailed(true);
       });
   }
 
   useEffect(load, []);
+
+  // Only needed for the getting-started checklist (step 1 done?)
+  useEffect(() => {
+    fetch("/api/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setProfileReady(Boolean(d?.items?.length)))
+      .catch(() => setProfileReady(false));
+  }, []);
+
+  const open = (id: string) => router.push(`/applications/new?job=${id}`);
 
   async function setStatus(id: string, status: Application["status"]) {
     setBusyId(id);
@@ -132,7 +145,64 @@ export default function TrackerPage() {
 
   if (apps === null) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-muted-foreground">Loading…</div>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-muted-foreground" role="status">Loading your applications…</div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <h1 className="text-2xl font-bold text-foreground">Tracker</h1>
+        <div role="alert" className="mt-6 card-surface p-6">
+          <p className="font-semibold text-foreground">Your applications didn&rsquo;t load.</p>
+          <p className="mt-1 text-muted-foreground">Check your connection, then try again.</p>
+          <button type="button" onClick={load} className="btn-secondary mt-4">Try again</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (apps.length === 0) {
+    const steps = [
+      { done: Boolean(profileReady), title: "Build your profile", body: "Paste your CV or add your experience once.", href: "/profile", cta: "Go to profile" },
+      { done: false, title: "Add your first job", body: "Paste the job ad or a link. Verity tailors your resume to it.", href: "/applications/new", cta: "Add application" },
+      { done: false, title: "Export and track", body: "Save the resume as a PDF, apply, and follow up from here.", href: null, cta: null },
+    ];
+    const next = steps.findIndex((st) => !st.done);
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 md:py-12">
+        <h1 className="text-2xl font-bold text-foreground">Let&rsquo;s get your first application out</h1>
+        <p className="mt-2 text-muted-foreground">Three steps. Your tracker fills up as you go.</p>
+        <ol className="mt-8 space-y-3" aria-label="Getting started">
+          {steps.map((st, i) => (
+            <li
+              key={st.title}
+              className={`card-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between ${
+                i === next ? "ring-2 ring-accent/60" : ""
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                {st.done ? (
+                  <CheckCircle2 size={22} className="mt-0.5 shrink-0 text-accent-ink" aria-label="Done" />
+                ) : (
+                  <Circle size={22} className="mt-0.5 shrink-0 text-muted-foreground" aria-label="To do" />
+                )}
+                <div>
+                  <p className={`font-semibold ${st.done ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                    {i + 1}. {st.title}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">{st.body}</p>
+                </div>
+              </div>
+              {st.href && !st.done && (
+                <Link href={st.href} className={`${i === next ? "btn-primary" : "btn-secondary"} shrink-0 !py-2`}>
+                  {st.cta}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
     );
   }
 
@@ -140,14 +210,14 @@ export default function TrackerPage() {
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-[28px] font-bold text-foreground">Tracker</h1>
+          <h1 className="text-2xl font-bold text-foreground">Tracker</h1>
           <p className="mt-2 text-muted-foreground">
             Every application, its status, and its deadline.
           </p>
         </div>
-        <Link href="/applications/new" className="btn-primary !px-5 !py-2.5 inline-flex items-center gap-2">
+        <Link href="/applications/new" className="btn-primary !px-5 !py-2.5">
           <Plus size={18} aria-hidden="true" />
-          Add application
+          New application
         </Link>
       </div>
 
@@ -163,7 +233,7 @@ export default function TrackerPage() {
           {reminders.slice(0, 5).map((r, i) => (
             <p
               key={i}
-              className="inline-flex items-center gap-2 rounded-lg border border-accent/50 bg-accent/10 px-4 py-2.5 text-foreground w-full"
+              className="flex w-full items-center gap-2 rounded-lg border border-accent/50 bg-accent/10 px-4 py-2.5 text-foreground"
             >
               <Bell size={16} aria-hidden="true" className="text-accent-ink shrink-0" />
               <span className="font-semibold">{r.company}:</span> {r.text}
@@ -187,7 +257,7 @@ export default function TrackerPage() {
             type="search"
             autoComplete="off"
             className="field-input !pl-10 touch-manipulation"
-            placeholder="Search company, role, notes…"
+            placeholder="Search company, role, notes"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -209,9 +279,56 @@ export default function TrackerPage() {
         </div>
       </div>
 
-      {/* DataTable */}
-      <div className="mt-4 card-surface overflow-x-auto">
-        <table className="w-full text-left min-w-[820px]">
+      {/* Mobile: stacked cards */}
+      <ul className="mt-4 space-y-3 md:hidden" aria-label="Your applications">
+        {rows.map((a) => {
+          const due = a.deadline ? daysUntil(a.deadline) : null;
+          return (
+            <li key={a.id} className="card-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-foreground">{a.company}</p>
+                  <p className="truncate text-sm text-muted-foreground">{a.role}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(a.id, a.company)}
+                  aria-label={`Remove ${a.company}`}
+                  className="btn-ghost !px-2 text-warning hover:bg-warning-bg"
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <select
+                  aria-label={`Status for ${a.company}`}
+                  className="field-input !w-auto !py-2 text-sm font-semibold"
+                  value={a.status}
+                  disabled={busyId === a.id}
+                  onChange={(e) => setStatus(a.id, e.target.value as Application["status"])}
+                >
+                  {STATUSES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                {due !== null && (
+                  <span className={`tabular text-sm font-semibold ${due < 0 ? "text-muted-foreground" : due <= 7 ? "text-warning" : "text-foreground"}`}>
+                    {due < 0 ? `Closed ${-due}d ago` : due === 0 ? "Due today" : `${due}d left`}
+                  </span>
+                )}
+              </div>
+              <button type="button" onClick={() => open(a.id)} className="btn-secondary mt-4 w-full !py-2">
+                Open <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+        {rows.length === 0 && <li className="py-8 text-center text-muted-foreground">Nothing matches that search.</li>}
+      </ul>
+
+      {/* Desktop: DataTable */}
+      <div className="mt-4 card-surface hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[820px] text-left">
           <caption className="sr-only">Your applications</caption>
           <thead>
             <tr className="border-b border-border bg-muted/50">
@@ -221,14 +338,14 @@ export default function TrackerPage() {
                     type="button"
                     onClick={() => toggleSort(c.key)}
                     aria-label={`Sort by ${c.label}`}
-                    className="inline-flex items-center gap-1.5 font-bold text-foreground cursor-pointer hover:text-primary transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
+                    className="focus-ring inline-flex items-center gap-1.5 rounded px-1 font-semibold text-foreground cursor-pointer transition-colors duration-200 hover:text-muted-foreground"
                   >
                     {c.label}
-                    <ArrowUpDown size={14} aria-hidden="true" className={sortKey === c.key ? "text-primary" : "text-muted-foreground"} />
+                    <ArrowUpDown size={14} aria-hidden="true" className={sortKey === c.key ? "text-accent-ink" : "text-muted-foreground"} />
                   </button>
                 </th>
               ))}
-              <th scope="col" className="px-4 py-3 font-bold text-foreground">Notes</th>
+              <th scope="col" className="px-4 py-3 font-semibold text-foreground">Notes</th>
               <th scope="col" className="px-4 py-3" aria-label="Actions"></th>
             </tr>
           </thead>
@@ -236,20 +353,15 @@ export default function TrackerPage() {
             {rows.map((a) => {
               const due = a.deadline ? daysUntil(a.deadline) : null;
               return (
-                <tr key={a.id} className="border-b border-border last:border-0 hover:bg-background cursor-pointer transition-colors duration-200"
-                  onClick={() => router.push(`/applications/new?job=${a.id}`)}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") router.push(`/applications/new?job=${a.id}`);
-                  }}
-                  aria-label={`${a.company} — ${a.role}. Tailor the resume for this job.`}
+                <tr key={a.id} className="border-b border-border last:border-0 hover:bg-muted/60 cursor-pointer transition-colors duration-200"
+                  onClick={() => open(a.id)}
                 >
                   <td className="px-4 py-3.5 font-semibold text-foreground">{a.company}</td>
                   <td className="px-4 py-3.5 text-foreground">{a.role}</td>
-                  <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                     <select
                       aria-label={`Status for ${a.company}`}
-                      className="field-input !py-2 !w-auto text-sm font-semibold bg-surface text-foreground touch-manipulation"
+                      className="field-input !py-2 !w-auto text-sm font-semibold touch-manipulation"
                       value={a.status}
                       disabled={busyId === a.id}
                       onChange={(e) => setStatus(a.id, e.target.value as Application["status"])}
@@ -267,9 +379,9 @@ export default function TrackerPage() {
                       <span className="text-muted-foreground">—</span>
                     ) : (
                       <span className={`tabular font-semibold ${
-                        due < 0 ? "text-muted-foreground" : due <= 7 ? "text-warning" : "text-primary"
+                        due < 0 ? "text-muted-foreground" : due <= 7 ? "text-warning" : "text-foreground"
                       }`}>
-                        {a.deadline} · {due < 0 ? `closed ${-due}d ago` : due === 0 ? "today" : `${due}d left`}
+                        {a.deadline}, {due < 0 ? `closed ${-due}d ago` : due === 0 ? "today" : `${due}d left`}
                       </span>
                     )}
                   </td>
@@ -278,14 +390,24 @@ export default function TrackerPage() {
                     {a.notes || "—"}
                   </td>
                   <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => remove(a.id, a.company)}
-                      aria-label={`Remove ${a.company}`}
-                      className="p-2 rounded-lg text-warning hover:bg-warning-bg cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => open(a.id)}
+                        aria-label={`Open ${a.company}, ${a.role}`}
+                        className="btn-ghost !min-h-[36px] !px-3 text-sm"
+                      >
+                        Open <ChevronRight size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(a.id, a.company)}
+                        aria-label={`Remove ${a.company}`}
+                        className="btn-ghost !min-h-[36px] !px-2 text-warning hover:bg-warning-bg"
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -293,17 +415,7 @@ export default function TrackerPage() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                  {apps.length === 0 ? (
-                    <>
-                      Nothing tracked yet.{" "}
-                      <Link href="/applications/new" className="text-primary font-semibold underline underline-offset-2">
-                        Add your first application
-                      </Link>{" "}
-                      — Verity will tailor the resume for it.
-                    </>
-                  ) : (
-                    "Nothing matches that search."
-                  )}
+                  Nothing matches that search.
                 </td>
               </tr>
             )}
@@ -311,7 +423,7 @@ export default function TrackerPage() {
         </table>
       </div>
       <p className="mt-3 text-sm text-muted-foreground tabular">
-        {rows.length} of {apps.length} applications shown. Click a row to tailor its CV.
+        {rows.length} of {apps.length} applications shown. Open an application to tailor its resume.
       </p>
     </div>
   );

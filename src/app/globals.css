@@ -1,51 +1,60 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /*
- * Verity design tokens — the ONLY place raw colour values exist.
- * Brand: elegant, simple, trustworthy, calm, spacious. Navy authority, gold accents.
- * Rule: gold is never body/small text on white or Cloud White (contrast < AA).
+ * Verity design tokens: the ONLY place raw colour values exist.
+ * Spec: design-system/verity/MASTER.md. Light in :root, dark in .dark.
+ * Rule: gold is never body/small text on light surfaces (contrast < AA).
  */
-:root {
-  /* Raw palette — the only place hex values exist */
+:root,
+.paper,
+.doc-editor {
+  /* Brand palette */
   --brand-navy: #0f1f3d;
   --brand-gold: #c9a24b;
-  --bg-page: #f8f9fc;
-  --surface: #ffffff;
-  --text-muted: #64748b;
-  --border: #e5eaf1;
 
-  /* RGB-channel forms for Tailwind <alpha-value> mapping (tailwind.config.ts) */
-  --brand-navy-rgb: 15 31 61;
-  --brand-gold-rgb: 201 162 75;
-  --bg-page-rgb: 248 249 252;
-  --surface-rgb: 255 255 255;
-  --text-muted-rgb: 100 116 139;
-  --border-rgb: 229 234 241;
+  --navy-rgb: 15 31 61; /* fixed brand navy, same in both themes */
+
+  /* RGB channels for Tailwind <alpha-value> (tailwind.config.ts) */
+  --page-rgb: 248 249 252; /* Cloud White */
+  --surface-rgb: 255 255 255; /* Pure White */
   --muted-rgb: 241 244 249;
+  --border-rgb: 229 234 241; /* Light Border */
+  --fg-rgb: 15 31 61; /* Deep Navy */
+  --fg-muted-rgb: 100 116 139; /* Slate Grey */
+  --primary-rgb: 15 31 61;
+  --on-primary-rgb: 255 255 255;
+  --accent-rgb: 201 162 75; /* Soft Gold */
+  --accent-ink-rgb: 122 90 25;
+  --ring-rgb: 138 109 40;
   --warning-rgb: 180 83 9;
   --warning-bg-rgb: 253 243 231;
+  --shadow-rgb: 15 31 61;
+  color-scheme: light;
+}
 
-  /* Semantic tokens */
-  --color-primary: var(--brand-navy);
-  --color-on-primary: #ffffff;
-  --color-secondary: var(--surface);
-  --color-on-secondary: var(--brand-navy);
-  --color-accent: var(--brand-gold);
-  --color-accent-ink: #7a5a19; /* darkened gold for small text/labels when gold context is required (AA on white) */
-  --color-background: var(--bg-page);
-  --color-foreground: var(--brand-navy);
-  --color-card: var(--surface);
-  --color-card-foreground: var(--brand-navy);
-  --color-muted: #f1f4f9; /* subtle fills derived from bg-page/border */
-  --color-muted-foreground: var(--text-muted);
-  --color-border: var(--border);
-  --color-ring: var(--brand-gold);
-  --color-warning: #b45309; /* Missing state: distinct, AA on white, paired with a label */
-  --color-warning-bg: #fdf3e7;
+.dark {
+  --page-rgb: 10 20 40;
+  --surface-rgb: 17 31 58;
+  --muted-rgb: 26 43 76;
+  --border-rgb: 36 55 90;
+  --fg-rgb: 232 237 245;
+  --fg-muted-rgb: 148 163 184;
+  --primary-rgb: 201 162 75;
+  --on-primary-rgb: 15 31 61;
+  --accent-ink-rgb: 224 194 122;
+  --ring-rgb: 201 162 75;
+  --warning-rgb: 245 165 36;
+  --warning-bg-rgb: 58 40 18;
+  --shadow-rgb: 0 0 0;
+  color-scheme: dark;
+}
+
+/* Documents read as paper in both themes: .paper re-declares the light tokens above */
+.paper,
+.doc-editor {
+  color: rgb(var(--fg-rgb));
 }
 
 @layer base {
@@ -61,20 +70,14 @@
     text-wrap: pretty;
   }
   body {
-    background: var(--color-background);
-    color: var(--color-foreground);
+    background: rgb(var(--page-rgb));
+    color: rgb(var(--fg-rgb));
     font-family: var(--font-inter), system-ui, sans-serif;
     line-height: 1.6;
   }
-  /* Inputs keep a light background in Windows dark mode */
-  select,
-  input,
-  textarea {
-    color-scheme: light;
-  }
   ::selection {
-    background: var(--brand-gold);
-    color: var(--brand-navy);
+    background: rgb(var(--accent-rgb) / 0.35);
+    color: inherit;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
@@ -82,7 +85,7 @@
   input,
   textarea,
   select {
-    caret-color: var(--brand-navy);
+    caret-color: rgb(var(--fg-rgb));
   }
   a {
     text-underline-offset: 3px;
@@ -90,24 +93,29 @@
 }
 
 @layer components {
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
   .btn-primary {
-    @apply bg-primary text-on-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-on-primary shadow-soft transition-[opacity,background-color,border-color,transform] duration-200 cursor-pointer touch-manipulation hover:opacity-90 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-secondary {
-    @apply bg-secondary text-on-secondary border-2 border-primary font-semibold rounded-lg px-6 py-3 transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-foreground/80 bg-surface px-6 py-3 font-semibold text-foreground transition-[opacity,background-color,border-color] duration-200 cursor-pointer touch-manipulation hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-ghost {
+    @apply focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold text-foreground transition-colors duration-200 cursor-pointer touch-manipulation hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .card-surface {
-    @apply bg-card rounded-xl border border-border;
-    box-shadow: 0 1px 2px rgba(15, 31, 61, 0.05);
+    @apply rounded-xl border border-border bg-card text-card-foreground shadow-soft;
   }
   .field-input {
-    @apply w-full bg-surface border border-border rounded-lg px-4 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors duration-200 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring;
+    @apply w-full min-h-[44px] rounded-lg border border-border bg-surface px-4 py-3 text-base text-foreground placeholder:text-muted-foreground transition-colors duration-200 focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/40;
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition-colors duration-200;
   }
   .chip-navy {
-    @apply bg-primary/10 text-primary;
+    @apply bg-foreground/10 text-foreground;
   }
   .chip-gold {
     /* gold-tinted background with dark gold ink: gold context, readable text */
@@ -115,6 +123,10 @@
   }
   .chip-muted {
     @apply bg-muted text-muted-foreground;
+  }
+  /* "From: <profile item>" under a tailored bullet: the product's proof, kept quiet */
+  .source-line {
+    @apply mt-2 flex items-center gap-1.5 text-sm text-muted-foreground [&>svg]:shrink-0 [&>svg]:text-accent-ink;
   }
 }
 
@@ -129,23 +141,9 @@
   }
 }
 
-@keyframes verity-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.rise {
-  animation: verity-rise 300ms ease-out both;
-}
-
 /* Master resume document editor — reads as paper, not as app chrome */
 .doc-editor {
-  background: var(--surface);
+  background: rgb(var(--surface-rgb));
   line-height: 1.6;
 }
 .doc-editor h1 {
@@ -185,10 +183,10 @@
   display: block;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: rgb(var(--fg-muted-rgb));
   margin-top: 0.2rem;
 }
 .doc-editor:empty::before {
   content: "Start typing, or ask Verity to adjust the resume…";
-  color: var(--text-muted);
+  color: rgb(var(--fg-muted-rgb));
 }
