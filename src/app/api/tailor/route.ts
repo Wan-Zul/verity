@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractJob } from "@/server/job-extract";
 import { z } from "zod";
 import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
 import { parseCVText, ProfileItem } from "@/server/cv-parser";
-import { ExtractedJobSchema, TailoredCVSchema } from "@/server/schemas";
+import { TailoredCVSchema } from "@/server/schemas";
 import { validateTailoredCV, computeGaps } from "@/server/honesty";
 import { getCurrentUser } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -22,10 +23,6 @@ const Body = z.object({
   // true = save confirmed gap answers as gap_answer profile items
   saveGapAnswers: z.boolean().optional().default(false),
 });
-
-function fence(text: string): string {
-  return `"""\n${text.slice(0, MAX_TEXT)}\n"""`;
-}
 
 async function loadProfileItems(userId: string): Promise<ProfileItem[]> {
   const items = await prisma.profileItem.findMany({
@@ -152,13 +149,7 @@ export async function POST(req: NextRequest) {
 
   try {
     // 1. Extract the job ad (AC1).
-    const job = await runAI({
-      userId: user.id,
-      feature: "extract-job-ad",
-      system: loadPrompt("extract-job-ad"),
-      user: `Job ad:\n${fence(adText)}`,
-      schema: ExtractedJobSchema,
-    });
+    const job = await extractJob(user.id, adText, MAX_TEXT);
 
     // 2. Tailor from the numbered items.
     const itemsBlock = allItems

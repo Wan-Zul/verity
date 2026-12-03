@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractJob } from "@/server/job-extract";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { runAI, FriendlyAIError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
 import { parseCVText } from "@/server/cv-parser";
-import { ExtractedJobSchema, TailoredCVSchema } from "@/server/schemas";
+import { TailoredCVSchema } from "@/server/schemas";
 import { validateTailoredCV, computeGaps } from "@/server/honesty";
 import { clientKey } from "@/server/request";
 
@@ -29,13 +30,7 @@ async function runDemo(req: NextRequest): Promise<unknown> {
   const adText = sample("job_ads/job1.txt");
 
   try {
-    const job = await runAI({
-      userId: demoUserId,
-      feature: "extract-job-ad",
-      system: loadPrompt("extract-job-ad"),
-      user: `Job ad:\n"""\n${adText.slice(0, 8000)}\n"""`,
-      schema: ExtractedJobSchema,
-    });
+    const job = await extractJob(demoUserId, adText);
 
     const itemsBlock = items
       .map(

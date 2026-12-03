@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractJob } from "@/server/job-extract";
 import { z } from "zod";
 import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
@@ -6,7 +7,6 @@ import { loadApplication, loadProfileItems, itemsBlock } from "@/server/context"
 import { getCurrentUser } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { parseCVText } from "@/server/cv-parser";
-import { ExtractedJobSchema } from "@/server/schemas";
 
 // Cover letter for an application — same honesty rule as the CV:
 // written only from the user's real profile items and the job's own details.
@@ -44,13 +44,7 @@ export async function POST(req: NextRequest) {
     // Extract the job's requirements from the stored ad text (if we haven't).
     let requirements: string[] = [];
     if (app.jobRawText) {
-      const job = await runAI({
-        userId: user.id,
-        feature: "extract-job-ad",
-        system: loadPrompt("extract-job-ad"),
-        user: `Job ad:\n"""\n${app.jobRawText.slice(0, 8000)}\n"""`,
-        schema: ExtractedJobSchema,
-      });
+      const job = await extractJob(user.id, app.jobRawText);
       requirements = job.data.requirements;
     }
 

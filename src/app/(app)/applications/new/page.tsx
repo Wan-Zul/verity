@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Link2, Loader2, Check, Bell, ArrowLeft, FileCheck2 } from "lucide-react";
+import { Link2, Loader2, Check, Bell, ArrowLeft, FileCheck2, ImagePlus } from "lucide-react";
 
 // The unified application flow:
 //   Step 1 — job details (form + import from link)
@@ -94,6 +94,12 @@ function NewApplicationInner() {
   const [importError, setImportError] = useState<string | null>(null);
   const [imported, setImported] = useState(false);
 
+  // Screenshot / pasted-text import (step 1)
+  const [ocrStatus, setOcrStatus] = useState<string | null>(null);
+  const [ocrError, setOcrError] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
+  const [fillStatus, setFillStatus] = useState<string | null>(null);
+
   // Tailor step (step 3)
   const [adText, setAdText] = useState("");
   const [tailoring, setTailoring] = useState(false);
@@ -157,11 +163,7 @@ function NewApplicationInner() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Import failed.");
-      if (data.company) setCompany(data.company);
-      if (data.role) setRole(data.role);
-      if (data.deadline && /^\d{4}-\d{2}-\d{2}/.test(data.deadline)) {
-        setDeadline(data.deadline.slice(0, 10));
-      }
+      applyJobFields(data);
       if (data.requirements?.length) {
         const reqText = data.requirements.map((r: string) => `• ${r}`).join("\n");
         setDescription(reqText);
@@ -172,6 +174,69 @@ function NewApplicationInner() {
       setImportError(e instanceof Error ? e.message : "Import failed.");
     } finally {
       setImporting(false);
+    }
+  }
+
+  function applyJobFields(data: { company?: string | null; role?: string | null; deadline?: string | null }) {
+    if (data.company) setCompany(data.company);
+    if (data.role) setRole(data.role);
+    if (data.deadline && /^\d{4}-\d{2}-\d{2}/.test(data.deadline)) {
+      setDeadline(data.deadline.slice(0, 10));
+    }
+  }
+
+  function appendToDescription(text: string) {
+    const next = (prev: string) => (prev.trim() ? `${prev.trim()}\n\n${text}` : text);
+    setDescription(next);
+    setAdText(next);
+  }
+
+  // Screenshots are read on the user's device; only the recognised text is kept.
+  async function readScreenshots(files: File[]) {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (images.length === 0) return;
+    setOcrError(null);
+    setFillStatus(null);
+    setOcrStatus("Getting the text reader ready…");
+    let worker: Awaited<ReturnType<typeof import("tesseract.js")["createWorker"]>> | null = null;
+    try {
+      const { createWorker } = await import("tesseract.js");
+      worker = await createWorker("eng");
+      const parts: string[] = [];
+      for (let i = 0; i < images.length; i++) {
+        setOcrStatus(`Reading screenshot ${i + 1} of ${images.length}…`);
+        const { data } = await worker.recognize(images[i]);
+        if (data.text.trim()) parts.push(data.text.trim());
+      }
+      if (parts.length === 0) throw new Error("no text");
+      appendToDescription(parts.join("\n\n"));
+      setFillStatus("Screenshot read. Check the text, then fill the form from it.");
+    } catch {
+      setOcrError("Couldn't read that screenshot. Try a sharper one, or paste the text instead.");
+    } finally {
+      await worker?.terminate();
+      setOcrStatus(null);
+    }
+  }
+
+  async function fillFromDescription() {
+    setFilling(true);
+    setOcrError(null);
+    setFillStatus(null);
+    try {
+      const res = await fetch("/api/import-job", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: description }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't read the description.");
+      applyJobFields(data);
+      setFillStatus("Filled from the description. Check the fields and edit anything that looks off.");
+    } catch (e) {
+      setOcrError(e instanceof Error ? e.message : "Couldn't read the description.");
+    } finally {
+      setFilling(false);
     }
   }
 
@@ -497,18 +562,83 @@ function NewApplicationInner() {
               />
             </div>
             <div>
-              <label htmlFor="description" className="block font-semibold text-foreground mb-2">
+              <label htmlFor="description" className="block font-semibold text-foreground">
                 Job description
               </label>
+              <p id="description-help" className="mt-1 mb-2 text-sm text-muted-foreground">
+                Paste the text, or paste a screenshot of the ad (Ctrl+V). Screenshots are read on your device.
+              </p>
               <textarea
                 id="description" name="description" autoComplete="off" className="field-input min-h-40 text-base"
-                placeholder="Paste the job description or requirements — one per line"
+                aria-describedby="description-help"
+                placeholder="Paste the job description, or a screenshot of the job ad"
                 value={description}
                 onChange={(e) => {
                   setDescription(e.target.value);
                   setAdText(e.target.value);
                 }}
+                onPaste={(e) => {
+                  const files = Array.from(e.clipboardData.files);
+                  if (files.some((f) => f.type.startsWith("image/"))) {
+                    e.preventDefault();
+                    readScreenshots(files);
+                  }
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  const files = Array.from(e.dataTransfer.files);
+                  if (files.length) {
+                    e.preventDefault();
+                    readScreenshots(files);
+                  }
+                }}
               />
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <label className="btn-secondary !px-4 !py-2.5 cursor-pointer focus-within:ring-2 focus-within:ring-ring">
+                  <ImagePlus size={16} aria-hidden="true" />
+                  Add screenshots
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="sr-only"
+                    disabled={ocrStatus !== null}
+                    onChange={(e) => {
+                      readScreenshots(Array.from(e.target.files ?? []));
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={fillFromDescription}
+                  disabled={filling || ocrStatus !== null || description.trim().length === 0}
+                  className="btn-secondary !px-4 !py-2.5"
+                >
+                  {filling ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                      Reading the description…
+                    </>
+                  ) : (
+                    "Fill the form from this description"
+                  )}
+                </button>
+              </div>
+              <div aria-live="polite">
+                {ocrStatus && (
+                  <p className="mt-2 inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                    {ocrStatus}
+                  </p>
+                )}
+                {fillStatus && <p className="mt-2 text-sm font-semibold text-foreground">{fillStatus}</p>}
+              </div>
+              {ocrError && (
+                <p role="alert" className="mt-2 text-sm font-semibold text-warning">
+                  {ocrError}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="notes" className="block font-semibold text-foreground mb-2">

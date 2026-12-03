@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractJob } from "@/server/job-extract";
 import { z } from "zod";
 import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
 import { loadApplication, loadProfileItems, itemsBlock } from "@/server/context";
 import { getCurrentUser } from "@/server/auth";
 import { prisma } from "@/server/db";
-import { ExtractedJobSchema } from "@/server/schemas";
 import { factsTraceToItems } from "@/server/honesty-internal";
 
 // Interview prep (SPEC P2): likely questions for the role with STAR answers
@@ -67,13 +67,7 @@ export async function POST(req: NextRequest) {
   try {
     let requirements: string[] = [];
     if (app.jobRawText) {
-      const job = await runAI({
-        userId: user.id,
-        feature: "extract-job-ad",
-        system: loadPrompt("extract-job-ad"),
-        user: `Job ad:\n"""\n${app.jobRawText.slice(0, 8000)}\n"""`,
-        schema: ExtractedJobSchema,
-      });
+      const job = await extractJob(user.id, app.jobRawText);
       requirements = job.data.requirements;
     }
 
