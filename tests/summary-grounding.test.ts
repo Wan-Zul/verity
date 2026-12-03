@@ -19,6 +19,13 @@ describe("groundSummary", () => {
     expect(groundSummary("Cut changeover from 45 to 30 minutes.", profile)).toBe("Cut changeover from 45 to 30 minutes.");
   });
 
+  it("does not split a sentence at a decimal point", () => {
+    const withGpa = `${profile} CGPA 3.62.`;
+    expect(groundSummary("Mechanical Engineering graduate (CGPA 3.62). Vibration monitor with ESP32.", withGpa)).toBe(
+      "Mechanical Engineering graduate (CGPA 3.62). Vibration monitor with ESP32."
+    );
+  });
+
   it("keeps a headline made of profile words", () => {
     expect(groundSummary("Maintenance Engineering Intern, Vibration Monitor", profile)).toBe("Maintenance Engineering Intern, Vibration Monitor");
   });

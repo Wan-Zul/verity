@@ -145,7 +145,9 @@ const SUMMARY_WORDS = new Set([
 export function groundSummary(text: string, profileText: string): string {
   const source = tokenSet(profileText);
   const numbers = new Set(numbersIn(profileText));
-  return (text.match(/[^.!?]+[.!?]*/g) ?? [])
+  // A sentence ends at . ! ? followed by a space, so "CGPA 3.62" stays whole.
+  return text
+    .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter(
       (s) =>
