@@ -3,14 +3,49 @@
 import { ClipboardEvent, DragEvent, FormEvent, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, Check, ImagePlus, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Loading, Skeleton } from "@/components/Skeleton";
 import { APPLICATION_STATUSES } from "@/lib/status";
 
-// Add or edit one tracked job. A pasted screenshot of the ad is read on this
-// device (OCR), the text AI fills the empty fields, and the AI can tailor the
-// master resume to the ad before saving.
+// Add or edit one tracked job. The user pastes the ad text (or, as a fallback,
+// a screenshot read on this device with OCR), the AI fills the empty fields,
+// and the AI can tailor the master resume to the ad before saving.
+
+// A resume-shaped placeholder whose lines appear one by one while the AI writes.
+// Widths are percentages; "b" rows get a bullet dot, "h" rows are section headings.
+const BUILD_ROWS: [kind: "name" | "h" | "t" | "b", width: number][] = [
+  ["name", 58], ["t", 72],
+  ["h", 34], ["t", 96], ["t", 92], ["t", 64],
+  ["h", 22], ["t", 88], ["t", 70],
+  ["h", 40], ["t", 80], ["b", 90], ["b", 84], ["b", 66],
+  ["t", 74], ["b", 88], ["b", 60],
+];
+
+function ResumeBuilding() {
+  const still = useReducedMotion();
+  return (
+    <Loading label="your tailored resume" className="mt-4">
+      <div className="rounded-lg border border-border bg-background p-4 shadow-sm">
+        {BUILD_ROWS.map(([kind, w], i) => (
+          <motion.div
+            key={i}
+            className={`flex items-center gap-2 ${kind === "h" ? "mt-3 border-b border-border pb-1" : "mt-1.5"} ${i === 0 ? "!mt-0" : ""}`}
+            initial={still ? false : { opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: still ? 0 : i * 0.14, duration: 0.25 }}
+          >
+            {kind === "b" && <span className="h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />}
+            <span className="block" style={{ width: `${w}%` }}>
+              <Skeleton className={kind === "name" ? "h-3.5" : kind === "h" ? "h-2.5 !bg-foreground/15" : "h-2"} />
+            </span>
+          </motion.div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Writing your resume from your profile… this can take up to a minute.</p>
+    </Loading>
+  );
+}
 
 interface Form {
   role: string;
@@ -256,7 +291,7 @@ function JobFormInner() {
     setError(null);
     setNeedsProfile(false);
     if (!form.jobRawText.trim()) {
-      setError("Paste a screenshot or the job ad text first, so the AI knows what to tailor to.");
+      setError("Paste the job ad text first, so the AI knows what to tailor to.");
       return;
     }
     setBusy("tailor");
@@ -316,33 +351,64 @@ function JobFormInner() {
         <ArrowLeft size={16} aria-hidden="true" /> Back to tracker
       </Link>
       <h1 className="mt-3 text-2xl font-bold text-foreground sm:text-3xl">{editId ? "Edit job" : "Add job"}</h1>
-      <p className="mt-1 text-muted-foreground">Paste a screenshot of the job ad and the AI fills in what it can find.</p>
+      <p className="mt-1 text-muted-foreground">Paste the job ad and the AI fills in what it can find.</p>
 
       <form onSubmit={onSubmit} className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_360px]" noValidate>
         <div className="space-y-6">
-          {/* Screenshot drop zone */}
-          <div
+          {/* The job ad: pasted text first, a screenshot only when the ad can't be copied */}
+          <section
+            aria-labelledby="ad-h"
             onDragOver={(e) => {
               e.preventDefault();
               setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={`relative overflow-hidden rounded-xl border-2 border-dashed p-6 text-center transition-colors duration-200 ${
-              dragging ? "border-accent bg-accent/10" : "border-border bg-surface"
-            }`}
+            className={`card-surface relative overflow-hidden p-6 transition-colors duration-200 ${dragging ? "!border-accent bg-accent/10" : ""}`}
           >
             {(busy === "ocr" || busy === "fill") && <span className="skeleton absolute inset-0 !rounded-none opacity-60" aria-hidden="true" />}
             <div className="relative">
-              <ImagePlus size={28} className="mx-auto text-accent" aria-hidden="true" />
-              <p className="mt-3 font-semibold text-foreground">Paste a screenshot of the job ad</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Press <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold">Ctrl</kbd> +{" "}
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold">V</kbd>, drop images here, or
-              </p>
-              <button type="button" className="btn-secondary mt-3 !min-h-[40px] !py-2" disabled={working} onClick={() => fileRef.current?.click()}>
-                Choose screenshots
-              </button>
+              <label id="ad-h" htmlFor="jobRawText" className="font-semibold text-foreground">
+                Paste the job ad
+              </label>
+              <p className="mt-1 text-sm text-muted-foreground">Copy the whole ad from the job site. The AI fills in the details below.</p>
+              <textarea
+                id="jobRawText"
+                name="jobRawText"
+                className="field-input mt-3 min-h-40"
+                value={form.jobRawText}
+                onChange={set("jobRawText")}
+                onPaste={(e) => {
+                  // A fresh, full ad: fill the fields straight away.
+                  const pasted = e.clipboardData.getData("text");
+                  if (!form.jobRawText.trim() && pasted.trim().length > 200 && !working) {
+                    setError(null);
+                    autofill(pasted);
+                  }
+                }}
+                placeholder="Copy the whole ad from the job site and paste it here…"
+              />
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  className="btn-secondary !min-h-[40px] !py-2 text-sm"
+                  disabled={working || !form.jobRawText.trim()}
+                  onClick={() => {
+                    setError(null);
+                    autofill(form.jobRawText);
+                  }}
+                >
+                  <Wand2 size={16} aria-hidden="true" /> Fill in the details
+                </button>
+                <button
+                  type="button"
+                  className="focus-ring inline-flex items-center gap-1.5 rounded text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  disabled={working}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <ImagePlus size={16} aria-hidden="true" /> Ad is an image? Upload a screenshot
+                </button>
+              </div>
               <input
                 ref={fileRef}
                 type="file"
@@ -356,9 +422,9 @@ function JobFormInner() {
                   e.target.value = "";
                 }}
               />
-              <p className="mt-3 text-xs text-muted-foreground">Images are read on your device. Only the text is saved.</p>
+              <p className="mt-2 text-xs text-muted-foreground">You can also drop or paste screenshots here. They&rsquo;re read on your device; only the text is saved.</p>
             </div>
-          </div>
+          </section>
 
           <section className="card-surface space-y-5 p-6" aria-labelledby="job-details">
             <h2 id="job-details" className="font-semibold text-foreground">
@@ -399,20 +465,6 @@ function JobFormInner() {
             <Field id="jobUrl" label="Job link">
               <input id="jobUrl" name="jobUrl" type="url" autoComplete="off" className="field-input" value={form.jobUrl} onChange={set("jobUrl")} placeholder="https://" />
             </Field>
-            <Field id="jobRawText" label="Job description" hint="Filled from your screenshot. Edit it, or paste the ad text here.">
-              <textarea id="jobRawText" name="jobRawText" className="field-input min-h-48" value={form.jobRawText} onChange={set("jobRawText")} />
-            </Field>
-            <button
-              type="button"
-              className="btn-ghost -ml-2 !min-h-[40px] text-sm"
-              disabled={working || !form.jobRawText.trim()}
-              onClick={() => {
-                setError(null);
-                autofill(form.jobRawText);
-              }}
-            >
-              <Wand2 size={16} aria-hidden="true" /> Fill empty fields from the description
-            </button>
             <Field id="notes" label="Notes">
               <textarea id="notes" name="notes" className="field-input min-h-24" value={form.notes} onChange={set("notes")} />
             </Field>
@@ -437,9 +489,14 @@ function JobFormInner() {
               working="Tailoring…"
               done="Tailored"
             />
-            <AnimatePresence>
-              {tailored && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
+            <AnimatePresence mode="wait">
+              {busy === "tailor" && (
+                <motion.div key="building" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                  <ResumeBuilding />
+                </motion.div>
+              )}
+              {tailored && busy !== "tailor" && (
+                <motion.div key="result" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
                   <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
                     <p className="font-semibold text-foreground">{tailored.cv.headline}</p>
                     <p className="mt-1 text-muted-foreground">
@@ -457,7 +514,7 @@ function JobFormInner() {
             {hadResume && !tailored && <p className="mt-3 text-sm text-muted-foreground">This job already has a tailored resume.</p>}
           </section>
 
-          {note && (
+          {note && busy !== "tailor" && (
             <p className="flex items-start gap-2 rounded-lg bg-accent/10 px-4 py-3 text-sm text-foreground" aria-live="polite">
               {working && <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin" aria-hidden="true" />}
               {note}
