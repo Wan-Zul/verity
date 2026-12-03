@@ -35,7 +35,9 @@ export async function POST(req: NextRequest) {
   let text = "";
   try {
     text = (await extractResumeText(bytes, kind)).replace(/[ \t]+\n/g, "\n").trim();
-  } catch {
+  } catch (e) {
+    // the file's text is never logged, only why reading it failed
+    console.error("resume parse failed:", kind, e instanceof Error ? e.message : e);
     return NextResponse.json(
       { error: "Couldn't read that file. Save it again as a PDF, or fill in the form instead." },
       { status: 422 }

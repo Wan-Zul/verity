@@ -1,12 +1,13 @@
+# Node 22+: the PDF reader (unpdf / pdf.js) needs the global Iterator.
 # Verity web app — Next.js standalone build (see next.config.mjs output: "standalone")
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # legacy-peer-deps: vitest@5 declares @types/node ^22 but the project pins ^20;
 # the lockfile resolves fine, npm ci's strict peer check does not.
 RUN npm ci --legacy-peer-deps
 
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -18,7 +19,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV DOCKER_BUILD=1
 RUN npm run build
 
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
