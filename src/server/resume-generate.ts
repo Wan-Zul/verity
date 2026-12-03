@@ -1,8 +1,7 @@
 // The AI's polished resume, kept only where it traces to the user's own items.
 import { ProfileItem } from "./cv-parser";
 import { GeneratedResume } from "./schemas";
-import { validateTailoredCV } from "./honesty";
-import { numbersIn, unproven } from "./claims";
+import { groundSummary, validateTailoredCV } from "./honesty";
 
 export interface PolishedResume {
   headline: string;
@@ -29,14 +28,16 @@ export function polishFromAI(
   const kept = new Map<string, string[]>();
   for (const b of honesty.validBullets) kept.set(b.sourceIds[0], [...(kept.get(b.sourceIds[0]) ?? []), b.text]);
 
-  // A summary or headline with a number the profile never mentions is not used.
-  const allText = items.map((i) => i.text).join(" ");
-  const sourceNums = new Set(numbersIn(allText));
-  const numbersOk = (t: string) => unproven(numbersIn(t), sourceNums).length === 0;
+  // Headline and summary keep only sentences whose words and numbers the profile says.
+  const profileText = [
+    ...items.map((i) => `${i.title} ${i.org} ${i.text} ${i.skills.join(" ")}`),
+    current.headline ?? "",
+    current.summary ?? "",
+  ].join(" ");
 
   return {
-    headline: numbersOk(ai.headline) ? ai.headline.trim() : current.headline ?? "",
-    summary: numbersOk(ai.summary) ? ai.summary.trim() : current.summary ?? "",
+    headline: groundSummary(ai.headline, profileText) || current.headline || "",
+    summary: groundSummary(ai.summary, profileText) || current.summary || "",
     items: items.map((i) => ({ sourceId: i.id, bullets: kept.get(i.id) ?? i.bullets })),
     droppedCount: honesty.droppedBullets.length,
   };

@@ -126,3 +126,32 @@ export function computeGaps(
     return { requirement, status: "missing" as const, sourceIds: [] };
   });
 }
+
+// Plain résumé connectives a summary may use without the profile saying them.
+const SUMMARY_WORDS = new Set([
+  "experience", "experienced", "background", "strong", "solid", "skilled", "skills",
+  "hands", "hands-on", "knowledge", "proven", "focus", "focused", "passionate", "keen",
+  "interest", "interested", "eager", "ability", "able", "graduate", "fresh", "recent",
+  "seeking", "looking", "contribute", "apply", "applying", "practical", "proficient",
+  "proficiency", "familiar", "demonstrated", "including", "engineer", "engineering",
+  "student", "degree", "detail", "oriented", "motivated", "career", "opportunity",
+]);
+
+/**
+ * Keep only the sentences of an AI headline/summary whose words and numbers all
+ * appear somewhere in the profile. A summary is free prose with no source ids,
+ * so it is checked against everything the user wrote, not one item.
+ */
+export function groundSummary(text: string, profileText: string): string {
+  const source = tokenSet(profileText);
+  const numbers = new Set(numbersIn(profileText));
+  return (text.match(/[^.!?]+[.!?]*/g) ?? [])
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        s &&
+        unproven(claimWords(s).filter((w) => !SUMMARY_WORDS.has(w)), source).length === 0 &&
+        unproven(numbersIn(s), numbers).length === 0
+    )
+    .join(" ");
+}

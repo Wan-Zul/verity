@@ -5,7 +5,7 @@ import { runAI, FriendlyAIError, RateLimitError } from "@/server/ai/client";
 import { loadPrompt } from "@/server/prompts";
 import { parseCVText, ProfileItem } from "@/server/cv-parser";
 import { TailoredCVSchema } from "@/server/schemas";
-import { validateTailoredCV, computeGaps } from "@/server/honesty";
+import { validateTailoredCV, computeGaps, groundSummary } from "@/server/honesty";
 import { getCurrentUser } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { loadProfileItems } from "@/server/resume-source";
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
       )
       .join("\n");
     // Skills the user listed in their profile's skill groups count as theirs.
-    const profileRow = await prisma.profile.findUnique({ where: { userId: user.id }, select: { skillGroups: true } });
+    const profileRow = await prisma.profile.findUnique({ where: { userId: user.id }, select: { skillGroups: true, summary: true, headline: true } });
     const groupSkills = ((profileRow?.skillGroups as { items?: string[] }[] | null) ?? []).flatMap((g) => g.items ?? []);
     const tailored = await runAI({
       userId: user.id,
@@ -159,6 +159,16 @@ export async function POST(req: NextRequest) {
     honesty.validatedSkills = tailored.data.skills.filter(
       (sk) => honesty.validatedSkills.includes(sk) || listed.has(sk.toLowerCase())
     );
+    // The summary and headline cite no item, so check them against the whole
+    // profile; fall back to what the user wrote themselves.
+    const profileText = [
+      ...allItems.map((i) => `${i.title} ${i.org} ${i.text} ${i.skills.join(" ")}`),
+      groupSkills.join(" "),
+      profileRow?.summary ?? "",
+      profileRow?.headline ?? "",
+    ].join(" ");
+    const summary = groundSummary(tailored.data.summary, profileText) || profileRow?.summary || "";
+    const headline = groundSummary(tailored.data.headline, profileText) || profileRow?.headline || "";
     const gaps = computeGaps(job.data.requirements, allItems, honesty.validBullets);
 
     // 4. Keep the validated resume with the job so the tracker can download it.
@@ -167,8 +177,8 @@ export async function POST(req: NextRequest) {
         where: { id: body.applicationId },
         data: {
           tailoredCv: {
-            headline: tailored.data.headline,
-            summary: tailored.data.summary,
+            headline,
+            summary,
             bullets: honesty.validBullets.map((b) => ({ text: b.text, sourceIds: b.sourceIds })),
             skills: honesty.validatedSkills,
             gaps: gaps.map((g) => ({ requirement: g.requirement, status: g.status, sourceIds: g.sourceIds })),
@@ -189,8 +199,8 @@ export async function POST(req: NextRequest) {
       })),
       pastedFallback,
       cv: {
-        headline: tailored.data.headline,
-        summary: tailored.data.summary,
+        headline,
+        summary,
         bullets: honesty.validBullets,
         droppedBullets: honesty.droppedBullets,
         skills: honesty.validatedSkills,
