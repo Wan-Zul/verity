@@ -90,3 +90,49 @@ Destructive actions confirm first.
 - No internal ids (`E3`) in the UI. No emoji icons (lucide only).
 - Gold never as small text on light backgrounds; never colour alone for meaning.
 - No fake testimonials or numbers.
+
+## Job tracker extension (Dec 2026)
+
+### Theming (supersedes the section above)
+- Two states only: `light` (default when nothing is saved) and `dark`. No "system".
+- Public pages (`/`, `/login`, `/signup`) are always light; the head script skips them.
+- Toggle: one icon button in the sidebar footer. Sun and moon share one slot:
+  the outgoing icon rotates 90° and scales to 0.5 while fading; the incoming one
+  arrives from -90°. 260 ms spring-ish ease-out. `aria-pressed` + label
+  "Dark theme"/"Light theme".
+
+### Motion tokens (`motion` library, `MotionConfig reducedMotion="user"`)
+| Token | Value | Use |
+|---|---|---|
+| `fast` | 150 ms | hover, press, chip colour |
+| `base` | 220 ms ease-out `[0.22,1,0.36,1]` | dropdowns, dialogs, row enter |
+| `exit` | 160 ms ease-in | anything leaving (exit faster than enter) |
+| `page` | 280 ms | route fade + 8 px rise (`(app)/template.tsx`) |
+| `reveal` | 500 ms, stagger 60 ms | landing scroll reveal only |
+| `count` | 900 ms | dashboard count-up |
+Rules: one orchestrated moment per page (landing hero, dashboard first load);
+everything else answers a user action. Never animate width/height; use
+transform/opacity and `layout` for reflow.
+
+### Skeletons
+`.skeleton`: `bg-muted` block, `rounded-md`, slow 1.6 s gradient sweep
+(`--shimmer` 8 % foreground). Skeletons mirror the final layout exactly
+(same heights) so nothing jumps. Containers set `aria-busy="true"` and a
+visually hidden "Loading <thing>" status. Shown only after 150 ms (no flash).
+
+### New components
+- **Stat card**: label (`text-sm muted`), value (`text-3xl font-bold tabular`),
+  one-line context. No icons-in-circles, no gradient.
+- **Charts**: hand-built SVG. Bars `fill-primary`, current week `fill-accent`.
+  Funnel = horizontal bars with value + % of previous stage as text. Every chart
+  has a visible text summary and an sr-only table.
+- **Datatable**: sticky header, `text-sm` meta columns, `text-base` position;
+  status chip per status; row actions as 36 px icon buttons with labels/tooltips;
+  below `md` rows become cards. Filter bar: search, status select, sort.
+- **Status chips**: Saved muted · Applied navy · Pending warning · Interview gold ·
+  Offer/Hired solid primary · Rejected muted with strike-free text. Always text.
+- **Dropdown menu**: surface card, `shadow-paper`, origin at trigger, scale .96→1;
+  Esc/outside click close; arrow-key focus.
+- **Stepper** (onboarding): numbered steps (a real sequence), current step
+  underlined in gold, done steps show a check.
+- **Upload zone**: dashed border, drag-over state switches to accent border.

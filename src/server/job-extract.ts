@@ -17,17 +17,35 @@ function grounded(claim: string, source: Set<string>, stems: Set<string>): boole
   );
 }
 
+/** A checker: true when every content word and number of a claim is in `sourceText`. */
+export function groundedIn(sourceText: string): (claim: string) => boolean {
+  const source = tokenSet(sourceText);
+  const stems = new Set(Array.from(source, stem));
+  return (claim) => grounded(claim, source, stems);
+}
+
+const digits = (s: string) => s.replace(/\D/g, "");
+
 /** Drop anything the ad text doesn't support. Pure, so it is unit-tested. */
 export function groundJob(job: ExtractedJob, adText: string): ExtractedJob {
-  const source = tokenSet(adText);
-  const stems = new Set(Array.from(source, stem));
-  const keep = (v: string | null) => (v && grounded(v, source, stems) ? v : null);
+  const ok = groundedIn(adText);
+  const keep = (v: string | null | undefined) => (v && ok(v) ? v : null);
+  const email = job.companyEmail?.trim().toLowerCase() ?? "";
+  const phone = digits(job.companyPhone ?? "");
   return {
     ...job,
     company: keep(job.company),
     role: keep(job.role),
     location: keep(job.location),
-    requirements: job.requirements.filter((r) => grounded(r, source, stems)),
+    // contact details must be printed in the ad, character for character
+    // a small model often misses the address, so fall back to the first one printed in the ad
+    companyEmail:
+      email && adText.toLowerCase().includes(email)
+        ? email
+        : adText.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)?.[0].toLowerCase() ?? null,
+    companyPhone: phone.length >= 7 && digits(adText).includes(phone) ? job.companyPhone!.trim() : null,
+    companyAddress: keep(job.companyAddress),
+    requirements: job.requirements.filter(ok),
   };
 }
 

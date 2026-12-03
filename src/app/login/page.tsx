@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthFrame } from "@/components/layout/AuthFrame";
 import { safeNext } from "@/lib/safe-next";
+import { homeFor } from "@/lib/auth-shared";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Already signed in: skip the form.
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => d.user && router.replace(homeFor(d.user)))
+      .catch(() => {});
+  }, [router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -29,7 +38,8 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), "/tracker"));
+      // The app shell sends anyone who hasn't finished onboarding to /onboarding.
+      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), "/dashboard"));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setLoading(false);

@@ -1,80 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { Moon, Sun } from "lucide-react";
+import { THEME_KEY, savedDark } from "@/lib/theme";
 
-type Theme = "light" | "dark" | "system";
-const KEY = "verity-theme";
-const OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-  { value: "system", label: "System", Icon: Monitor },
-];
-
-function apply(theme: Theme) {
-  const dark =
-    theme === "dark" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
-}
-
-// Light / Dark / System. The inline script in app/layout.tsx applies the saved
-// choice before paint; this keeps it in sync afterwards.
-export function ThemeToggle({ showLabels = false, className = "" }: { showLabels?: boolean; className?: string }) {
-  // null until localStorage is read, so we never re-apply a wrong theme on mount
-  const [theme, setTheme] = useState<Theme | null>(null);
+// A single light/dark switch: the knob slides across the track and its icon
+// turns from sun to moon, so the change reads as one gesture.
+export function ThemeToggle({ withLabel = false, className = "" }: { withLabel?: boolean; className?: string }) {
+  const [dark, setDark] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const read = () => {
-      const saved = window.localStorage.getItem(KEY);
-      setTheme(saved === "light" || saved === "dark" ? saved : "system");
-    };
+    const read = () => setDark(savedDark());
     read();
-    // keep several toggles on one page (sidebar + Settings) in step
-    window.addEventListener(KEY, read);
-    return () => window.removeEventListener(KEY, read);
+    window.addEventListener(THEME_KEY, read);
+    return () => window.removeEventListener(THEME_KEY, read);
   }, []);
 
-  useEffect(() => {
-    if (!theme) return;
-    apply(theme);
-    if (theme !== "system") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => apply("system");
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, [theme]);
-
-  function choose(next: Theme) {
-    window.localStorage.setItem(KEY, next);
-    window.dispatchEvent(new Event(KEY));
+  function toggle() {
+    window.localStorage.setItem(THEME_KEY, dark ? "light" : "dark");
+    window.dispatchEvent(new Event(THEME_KEY));
   }
 
+  const on = dark === true;
   return (
-    <div
-      role="group"
-      aria-label="Colour theme"
-      className={`inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5 ${className}`}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Dark theme"
+      onClick={toggle}
+      title={on ? "Switch to light theme" : "Switch to dark theme"}
+      className={`focus-ring group inline-flex min-h-[44px] items-center gap-3 rounded-full cursor-pointer touch-manipulation ${className}`}
     >
-      {OPTIONS.map(({ value, label, Icon }) => {
-        const active = theme === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            onClick={() => choose(value)}
-            aria-pressed={active}
-            title={label}
-            aria-label={showLabels ? undefined : `${label} theme`}
-            className={`focus-ring inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors duration-200 cursor-pointer ${
-              active ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon size={16} aria-hidden="true" />
-            {showLabels && <span>{label}</span>}
-          </button>
-        );
-      })}
-    </div>
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-8 w-[52px] shrink-0 items-center rounded-full border transition-colors duration-300 ${
+          on ? "border-accent/40 bg-navy" : "border-border bg-sky-100"
+        }`}
+      >
+        {/* stars fade in on the night side */}
+        <span className={`absolute left-2 top-1.5 h-1 w-1 rounded-full bg-white transition-opacity duration-300 ${on ? "opacity-80" : "opacity-0"}`} />
+        <span className={`absolute left-4 top-4 h-0.5 w-0.5 rounded-full bg-white transition-opacity duration-300 delay-75 ${on ? "opacity-70" : "opacity-0"}`} />
+        <motion.span
+          className="absolute top-[3px] flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-md"
+          initial={false}
+          animate={{ left: on ? 23 : 3 }}
+          transition={{ type: "spring", stiffness: 500, damping: 32 }}
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            {dark !== null && (
+              <motion.span
+                key={on ? "moon" : "sun"}
+                className="flex items-center justify-center"
+                initial={{ rotate: -120, scale: 0.3, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: 120, scale: 0.3, opacity: 0, transition: { duration: 0.15 } }}
+                transition={{ type: "spring", stiffness: 380, damping: 20 }}
+              >
+                {on ? <Moon size={14} className="text-navy" fill="currentColor" /> : <Sun size={14} className="text-amber-500" />}
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.span>
+      </span>
+      {withLabel && <span className="font-semibold text-foreground">{on ? "Dark theme" : "Light theme"}</span>}
+    </button>
   );
 }

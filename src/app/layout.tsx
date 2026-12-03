@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { themeScript } from "@/lib/theme";
+import { ThemeSync } from "@/components/ThemeSync";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -18,14 +21,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F8F9FC" },
-    { media: "(prefers-color-scheme: dark)", color: "#0A1428" },
-  ],
+  themeColor: "#F8F9FC",
 };
 
-// Applies the saved theme before first paint so dark mode never flashes light.
-const themeScript = `try{var t=localStorage.getItem("verity-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
 
 // No global top bar or <main>: the landing and auth pages render their own
 // header and <main>, and the app pages use the AppShell.
@@ -46,7 +44,8 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        {children}
+        <ThemeSync />
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

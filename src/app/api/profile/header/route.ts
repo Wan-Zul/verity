@@ -2,10 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/server/db";
 import { getCurrentUser } from "@/server/auth";
+import { SkillGroupSchema } from "@/server/schemas";
 
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  skillGroups: z.array(SkillGroupSchema).max(20).optional(),
   headline: z.string().max(200).optional().nullable(),
   summary: z.string().max(2000).optional().nullable(),
   email: z.string().email().optional().nullable(),
@@ -25,12 +28,12 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Check the fields and try again." }, { status: 400 });
   }
 
+  const { name, ...fields } = parsed;
+  if (name) await prisma.user.update({ where: { id: user.id }, data: { name } });
   await prisma.profile.upsert({
     where: { userId: user.id },
-    create: { userId: user.id, ...parsed },
-    update: parsed,
+    create: { userId: user.id, ...fields },
+    update: fields,
   });
-
-  const profile = await prisma.profile.findUnique({ where: { userId: user.id } });
-  return NextResponse.json({ profile });
+  return NextResponse.json({ ok: true });
 }

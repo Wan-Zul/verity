@@ -9,7 +9,7 @@ export default function NotFound() {
         <h1 className="text-3xl font-bold tracking-tight text-foreground">We couldn&rsquo;t find that page.</h1>
         <p className="mt-3 text-muted-foreground">The link may be old, or the page may have moved.</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Link href="/tracker" className="btn-primary">
+          <Link href="/dashboard" className="btn-primary">
             Go to my tracker
           </Link>
           <Link href="/" className="btn-secondary">

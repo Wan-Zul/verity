@@ -8,6 +8,7 @@ import { TailoredCVSchema } from "@/server/schemas";
 import { validateTailoredCV, computeGaps } from "@/server/honesty";
 import { getCurrentUser } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { loadProfileItems } from "@/server/resume-source";
 
 const MAX_TEXT = 20_000;
 
@@ -23,23 +24,6 @@ const Body = z.object({
   // true = save confirmed gap answers as gap_answer profile items
   saveGapAnswers: z.boolean().optional().default(false),
 });
-
-async function loadProfileItems(userId: string): Promise<ProfileItem[]> {
-  const items = await prisma.profileItem.findMany({
-    where: { userId },
-    orderBy: [{ order: "asc" }],
-  });
-  return items.map((i) => ({
-    id: i.sourceId,
-    type: i.type as ProfileItem["type"],
-    title: i.title,
-    org: i.org ?? "",
-    period: i.period ?? "",
-    text: i.text,
-    bullets: i.bullets,
-    skills: i.skills,
-  }));
-}
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -158,17 +142,41 @@ export async function POST(req: NextRequest) {
           `${i.id} [${i.type}] ${i.title}${i.org ? ` — ${i.org}` : ""}${i.period ? ` (${i.period})` : ""}: ${i.bullets.join(" | ") || i.title}`
       )
       .join("\n");
+    // Skills the user listed in their profile's skill groups count as theirs.
+    const profileRow = await prisma.profile.findUnique({ where: { userId: user.id }, select: { skillGroups: true } });
+    const groupSkills = ((profileRow?.skillGroups as { items?: string[] }[] | null) ?? []).flatMap((g) => g.items ?? []);
     const tailored = await runAI({
       userId: user.id,
       feature: "tailor-cv",
       system: loadPrompt("tailor-cv"),
-      user: `Job requirements:\n${job.data.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}\n\nProfile items:\n${itemsBlock}`,
+      user: `Job requirements:\n${job.data.requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}\n\nProfile items:\n${itemsBlock}${groupSkills.length ? `\n\nListed skills: ${groupSkills.join(", ")}` : ""}`,
       schema: TailoredCVSchema,
     });
 
     // 3. Honesty gate (AC2).
     const honesty = validateTailoredCV(tailored.data, allItems);
+    const listed = new Set(groupSkills.map((g) => g.toLowerCase()));
+    honesty.validatedSkills = tailored.data.skills.filter(
+      (sk) => honesty.validatedSkills.includes(sk) || listed.has(sk.toLowerCase())
+    );
     const gaps = computeGaps(job.data.requirements, allItems, honesty.validBullets);
+
+    // 4. Keep the validated resume with the job so the tracker can download it.
+    if (body.applicationId) {
+      await prisma.application.update({
+        where: { id: body.applicationId },
+        data: {
+          tailoredCv: {
+            headline: tailored.data.headline,
+            summary: tailored.data.summary,
+            bullets: honesty.validBullets.map((b) => ({ text: b.text, sourceIds: b.sourceIds })),
+            skills: honesty.validatedSkills,
+            gaps: gaps.map((g) => ({ requirement: g.requirement, status: g.status, sourceIds: g.sourceIds })),
+          },
+          tailoredAt: new Date(),
+        },
+      });
+    }
 
     return NextResponse.json({
       job: job.data,

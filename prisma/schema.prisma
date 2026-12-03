@@ -53,6 +53,12 @@ model Profile {
   phone    String?
   location String?
   age      Int?
+  photo       Bytes?
+  photoMime   String?
+  // [{ category, items[] }] e.g. Programming, Languages
+  skillGroups Json?
+  // set when the user finishes onboarding; null sends them to /onboarding
+  onboardedAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -61,7 +67,7 @@ model ProfileItem {
   id       String @id @default(cuid())
   userId   String
   sourceId String // "E1", "E2"… shown to the AI and on bullets
-  type     String // work | project | society | education | volunteer | gap_answer
+  type     String // work | project | society | education | volunteer | certification | award | gap_answer
   title    String
   org      String?
   period   String?
@@ -81,13 +87,20 @@ model Application {
   userId      String
   company     String
   role        String
-  status      String   @default("Saved") // Saved|Applied|Assessment|Interview|Offer|Rejected
+  status      String   @default("Saved") // see APPLICATION_STATUSES in src/server/schemas.ts
   deadline    DateTime?
   appliedAt   DateTime?
   followUpAt  DateTime?
   notes       String   @default("")
   jobRawText  String?
-  cvVersionId String?
+  companyEmail   String?
+  companyPhone   String?
+  companyAddress String?
+  location       String?
+  jobUrl         String?
+  // the validated tailored CV JSON (TailoredCV) for this job
+  tailoredCv     Json?
+  tailoredAt     DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

@@ -11,7 +11,8 @@ export function loadPrompt(name: string): string {
   if (cached) return cached;
   const files = readdirSync(PROMPTS_DIR).filter((f) => f.startsWith(`${name}.v`) && f.endsWith(".md"));
   if (files.length === 0) throw new Error(`No prompt file found for "${name}" in /prompts`);
-  files.sort();
+  // numeric: v10 is newer than v2
+  files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const latest = files[files.length - 1];
   const content = readFileSync(join(PROMPTS_DIR, latest), "utf-8");
   cache.set(name, content);

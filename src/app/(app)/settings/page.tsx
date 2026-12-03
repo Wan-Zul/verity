@@ -30,9 +30,9 @@ export default function SettingsPage() {
       <section aria-labelledby="appearance" className="card-surface mt-6 p-6">
         <h2 id="appearance" className="font-semibold text-foreground">Appearance</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          System follows your device. Your resume always previews on white paper.
+          Light or dark for the app. Your resume always previews on white paper.
         </p>
-        <ThemeToggle showLabels className="mt-4" />
+        <ThemeToggle withLabel className="mt-4 -ml-2 px-2" />
       </section>
 
       <section aria-labelledby="language" className="card-surface mt-4 flex flex-wrap items-center justify-between gap-4 p-6">

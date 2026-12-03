@@ -2,7 +2,8 @@ import Link from "next/link";
 import { FileCheck2 } from "lucide-react";
 import { LandingNav } from "@/components/layout/LandingNav";
 import { Logo } from "@/components/Logo";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { Reveal } from "@/components/motion/Reveal";
+import { HeroSheet } from "@/components/landing/HeroSheet";
 
 export const metadata = { title: "Verity: every line on your resume, backed by something you did" };
 
@@ -43,15 +44,15 @@ const benefits = [
 const steps = [
   {
     title: "Build your profile once",
-    body: "Paste your old CV or add your experience. A short interview helps turn vague lines into specific ones.",
+    body: "Upload your old resume and Verity fills in your profile, or answer a short form and let it write your first resume.",
   },
   {
     title: "Add a job",
-    body: "Paste the job ad or a link. Verity pulls out what the employer is really asking for.",
+    body: "Paste a screenshot of the job ad. Verity reads it, fills in the job details and pulls out what the employer is asking for.",
   },
   {
     title: "Tailor, export and track",
-    body: "Review the tailored resume, edit anything, save it as a PDF, and track the application.",
+    body: "Download the tailored resume as a PDF and follow every application on your dashboard.",
   },
 ];
 
@@ -74,13 +75,13 @@ const faqs = [
   },
   {
     q: "What file do I get?",
-    a: "A clean, print-ready resume with selectable text. Choose “Save as PDF” in the print dialog to get the file.",
+    a: "A single-column PDF that applicant tracking systems can read, with your photo if you add one. One click from the tracker.",
   },
 ];
 
 function PrimaryCta({ className = "" }: { className?: string }) {
   return (
-    <Link href="/signup" className={`btn-primary w-full sm:w-auto ${className}`}>
+    <Link href="/signup" className={`btn-primary press w-full sm:w-auto ${className}`}>
       {SIGNUP_CTA}
     </Link>
   );
@@ -115,48 +116,19 @@ export default function Landing() {
             </p>
           </div>
 
-          {/* The deliverable itself is the hero visual: a sheet of paper in both themes */}
-          <figure className="mt-12 lg:mt-0">
-            <div className="paper rounded-md border border-border bg-surface p-6 shadow-paper sm:p-8">
-              <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
-                <div>
-                  <p className="font-bold text-foreground">Nurul Iman binti Ahmad</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Backend Engineer (Graduate Programme), PayNex Sdn Bhd
-                  </p>
-                </div>
-                <span className="chip chip-muted shrink-0">Sample</span>
-              </div>
-              <ul className="mt-4 space-y-4">
-                {previewBullets.map((b) => (
-                  <li key={b.text} className="border-l-[3px] border-foreground pl-4">
-                    <p className="text-foreground">{b.text}</p>
-                    <p className="source-line">
-                      <FileCheck2 size={14} aria-hidden="true" /> From: {b.source}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 rounded-lg border border-dashed border-warning/70 bg-warning-bg px-4 py-3">
-                <p className="text-sm text-foreground">
-                  <span className="font-semibold text-warning">Missing:</span> message queues (RabbitMQ,
-                  Kafka). Not in your profile, so Verity won&rsquo;t claim it.
-                </p>
-              </div>
-            </div>
-            <figcaption className="mt-3 text-sm text-muted-foreground">
-              A sample tailored resume. Each bullet shows where it came from.
-            </figcaption>
-          </figure>
+          {/* The deliverable itself is the hero visual: it assembles once on load */}
+          <HeroSheet bullets={previewBullets} />
         </section>
 
         {/* Proof: shown by the product itself, nothing invented */}
         <section aria-labelledby="proof" className="border-y border-border bg-surface">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-            <h2 id="proof" className="max-w-2xl text-3xl font-bold tracking-tight text-foreground">
-              Same facts. Sharper wording. Nothing made up.
-            </h2>
-            <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <Reveal>
+              <h2 id="proof" className="max-w-2xl text-3xl font-bold tracking-tight text-foreground">
+                Same facts. Sharper wording. Nothing made up.
+              </h2>
+            </Reveal>
+            <Reveal delay={0.08} className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
               <div>
                 <p className="text-sm font-semibold text-muted-foreground">You write in your profile</p>
                 <p className="mt-3 text-foreground">
@@ -174,7 +146,7 @@ export default function Landing() {
                   <FileCheck2 size={14} aria-hidden="true" /> From: Backend Developer Intern
                 </p>
               </div>
-            </div>
+            </Reveal>
           </div>
         </section>
 
@@ -183,11 +155,11 @@ export default function Landing() {
             Apply with a resume you can stand behind
           </h2>
           <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
-            {benefits.map(({ title, body }) => (
-              <div key={title} className="border-t border-border pt-5">
+            {benefits.map(({ title, body }, i) => (
+              <Reveal key={title} delay={i * 0.06} className="border-t border-border pt-5">
                 <h3 className="text-lg font-semibold text-foreground">{title}</h3>
                 <p className="mt-2 text-muted-foreground">{body}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -199,12 +171,12 @@ export default function Landing() {
             </h2>
             <ol className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
               {steps.map((s, i) => (
-                <li key={s.title}>
+                <Reveal as="li" key={s.title} delay={i * 0.06}>
                   <h3 className="text-lg font-semibold text-foreground">
                     <span className="tabular text-muted-foreground">{i + 1}.</span> {s.title}
                   </h3>
                   <p className="mt-2 text-muted-foreground">{s.body}</p>
-                </li>
+                </Reveal>
               ))}
             </ol>
             <div className="mt-10">
@@ -244,7 +216,7 @@ export default function Landing() {
             </h2>
             <Link
               href="/signup"
-              className="focus-ring inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-accent px-7 py-3 font-semibold text-navy transition-opacity duration-200 hover:opacity-90 sm:w-auto"
+              className="focus-ring press inline-flex min-h-[48px] w-full items-center justify-center rounded-lg bg-accent px-7 py-3 font-semibold text-navy transition-opacity duration-200 hover:opacity-90 sm:w-auto"
             >
               {SIGNUP_CTA}
             </Link>
@@ -265,7 +237,6 @@ export default function Landing() {
             <Link href="/settings" className="focus-ring rounded text-muted-foreground hover:text-foreground">
               Delete my data
             </Link>
-            <ThemeToggle />
           </nav>
         </div>
       </footer>

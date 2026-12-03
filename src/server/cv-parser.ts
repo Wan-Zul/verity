@@ -1,10 +1,11 @@
+import type { ProfileItemType } from "./schemas";
 // Deterministic CV text parser → numbered profile items (E1, E2, …).
 // Phase 2 scope: plain-text CVs. PDF/DOCX upload arrives in Phase 3 and
 // will feed the same ProfileItem shape.
 
 export interface ProfileItem {
   id: string; // "E1", "E2", …
-  type: "work" | "project" | "society" | "education" | "volunteer" | "gap_answer" | "unknown";
+  type: ProfileItemType | "unknown";
   title: string;
   org: string;
   period: string;

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/server/db";
 import { getCurrentUser } from "@/server/auth";
 import { parseCVText } from "@/server/cv-parser";
+import { PROFILE_ITEM_TYPES } from "@/server/schemas";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +12,30 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Log in first." }, { status: 401 });
 
-  const profile = await prisma.profile.findUnique({ where: { userId: user.id } });
+  // photo bytes stay out of JSON: the client loads /api/profile/photo
+  const profile = await prisma.profile.findUnique({
+    where: { userId: user.id },
+    select: {
+      headline: true,
+      summary: true,
+      email: true,
+      phone: true,
+      location: true,
+      age: true,
+      skillGroups: true,
+      onboardedAt: true,
+      photoMime: true,
+    },
+  });
   const items = await prisma.profileItem.findMany({
     where: { userId: user.id },
     orderBy: [{ order: "asc" }],
   });
   return NextResponse.json({
-    profile: profile ?? null,
+    name: user.name,
+    profile: profile
+      ? { ...profile, photoMime: undefined, hasPhoto: Boolean(profile.photoMime), skillGroups: profile.skillGroups ?? [] }
+      : null,
     items: items.map((i) => ({
       sourceId: i.sourceId,
       type: i.type,
@@ -31,12 +49,12 @@ export async function GET() {
 }
 
 const ItemSchema = z.object({
-  type: z.enum(["work", "project", "society", "education", "volunteer", "gap_answer"]),
-  title: z.string().trim().min(1),
-  org: z.string().optional().default(""),
-  period: z.string().optional().default(""),
-  bullets: z.array(z.string()).default([]),
-  skills: z.array(z.string()).default([]),
+  type: z.enum(PROFILE_ITEM_TYPES),
+  title: z.string().trim().min(1).max(300),
+  org: z.string().max(300).nullable().optional().transform((v) => v ?? ""),
+  period: z.string().max(60).nullable().optional().transform((v) => v ?? ""),
+  bullets: z.array(z.string().trim().min(1).max(600)).max(15).default([]),
+  skills: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
 });
 
 // POST /api/profile — replace all items (review-and-save flow) or parse pasted text
@@ -83,7 +101,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Path B: save the reviewed items
-  const parsedItems = z.array(ItemSchema).safeParse(body.items);
+  const parsedItems = z.array(ItemSchema).max(60).safeParse(body.items);
   if (!parsedItems.success) {
     return NextResponse.json(
       { error: "Some items are incomplete — every item needs a title." },
@@ -102,7 +120,7 @@ export async function POST(req: NextRequest) {
           title: item.title,
           org: item.org,
           period: item.period,
-          text: [item.title, item.org, item.period, ...item.bullets].join(" "),
+          text: [item.title, item.org, item.period, ...item.bullets, ...item.skills].join(" "),
           bullets: item.bullets,
           skills: item.skills,
           order: idx,

@@ -4,7 +4,6 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthFrame } from "@/components/layout/AuthFrame";
-import { safeNext } from "@/lib/safe-next";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -43,7 +42,7 @@ export default function SignupPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
-      router.push(safeNext(new URLSearchParams(window.location.search).get("next"), "/profile?welcome=1"));
+      router.push("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setLoading(false);
