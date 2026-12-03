@@ -6,11 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
   Activity,
+  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
   ListChecks,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   User,
   X,
 } from "lucide-react";
@@ -179,28 +179,27 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-1">
       {/* Desktop sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 md:flex ${
+        className={`group sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 md:flex ${
           collapsed ? "w-[72px]" : "w-64"
         }`}
         aria-label="Sidebar"
       >
-        <div className={`flex h-16 items-center border-b border-border ${collapsed ? "justify-center" : "justify-between px-4"}`}>
+        <div className={`flex h-16 items-center border-b border-border ${collapsed ? "justify-center" : "px-4"}`}>
           <Link href={session ? "/dashboard" : "/"} aria-label="Verity home" className="focus-ring rounded-md">
             <Logo wordmark={!collapsed} size={26} />
           </Link>
-          {!collapsed && (
-            <button type="button" onClick={toggleCollapsed} aria-label="Collapse sidebar" className="btn-ghost !min-h-[36px] !px-2">
-              <PanelLeftClose size={18} aria-hidden="true" />
-            </button>
-          )}
         </div>
-        {collapsed && (
-          <div className="px-3 pt-3">
-            <button type="button" onClick={toggleCollapsed} aria-label="Expand sidebar" className="btn-ghost w-full !px-2">
-              <PanelLeftOpen size={18} aria-hidden="true" />
-            </button>
-          </div>
-        )}
+        {/* Edge handle: same spot open or collapsed, so the nav never shifts */}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="focus-ring absolute -right-3 top-5 z-10 grid h-6 w-6 cursor-pointer place-items-center rounded-full border border-border bg-surface text-muted-foreground shadow-sm opacity-0 transition-opacity duration-150 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+        >
+          {collapsed ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}
+        </button>
         {sidebar(collapsed, "desktop")}
       </aside>
 

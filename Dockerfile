@@ -43,6 +43,9 @@ RUN apk add --no-cache openssl
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
+# pdfkit requires its standard fonts (js/standard-fonts/*.cjs) dynamically, so
+# standalone tracing leaves them out and every PDF download fails.
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules/pdfkit ./node_modules/pdfkit
 
 USER nextjs
 EXPOSE 3000
