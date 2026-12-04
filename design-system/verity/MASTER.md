@@ -136,3 +136,11 @@ visually hidden "Loading <thing>" status. Shown only after 150 ms (no flash).
 - **Stepper** (onboarding): numbered steps (a real sequence), current step
   underlined in gold, done steps show a check.
 - **Upload zone**: dashed border, drag-over state switches to accent border.
+
+## Landing (Dec 2026)
+
+- Hero shows the product in 3D device frames (`src/components/landing/Devices.tsx`: `Laptop`, `Phone`, sample `MockTracker`/`MockResume`). Screens are static JSX with sample data, never screenshots, so they follow the tokens.
+- 3D is CSS perspective driven by `motion`: the hero tilts and settles flat on scroll and leans toward a mouse pointer. Static tilt under reduced motion. This is the page's one orchestrated moment; other sections only use `Reveal`.
+- `.hero-backdrop` (globals.css): gold glow over a 40px grid, faded out at the bottom. Hero only.
+- Before/after compare uses a native range input (keyboard and screen-reader friendly); on phones the two panels stack.
+- "How it works" pins a tablet on lg+ whose screen follows the step in view; below lg it is a plain list.

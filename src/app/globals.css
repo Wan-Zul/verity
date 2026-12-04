@@ -215,3 +215,13 @@
   content: "Start typing, or ask Verity to adjust the resume…";
   color: rgb(var(--fg-muted-rgb));
 }
+
+/* Landing hero backdrop: a soft gold glow over a fine grid that fades out */
+.hero-backdrop {
+  background-image:
+    radial-gradient(ellipse 60% 50% at 70% 40%, rgb(var(--accent-rgb) / 0.22), transparent 70%),
+    linear-gradient(rgb(var(--fg-rgb) / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--fg-rgb) / 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}

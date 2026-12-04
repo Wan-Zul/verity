@@ -1,45 +1,17 @@
 import Link from "next/link";
-import { FileCheck2 } from "lucide-react";
 import { LandingNav } from "@/components/layout/LandingNav";
 import { Logo } from "@/components/Logo";
 import { Reveal } from "@/components/motion/Reveal";
-import { HeroSheet } from "@/components/landing/HeroSheet";
+import { HeroDevices } from "@/components/landing/HeroDevices";
+import { BeforeAfter } from "@/components/landing/BeforeAfter";
+import { BentoGrid } from "@/components/landing/BentoGrid";
+import { ScrollSteps } from "@/components/landing/ScrollSteps";
 
 export const metadata = { title: "Verity: every line on your resume, backed by something you did" };
 
 // The page has one goal: sign up. Every section ends in the same primary CTA;
 // the demo is the quieter secondary route.
 const SIGNUP_CTA = "Create my profile";
-
-const previewBullets = [
-  {
-    text: "Built 14 REST endpoints in Node.js for an internal reconciliation tool, cutting manual matching work from 3 hours to 20 minutes daily",
-    source: "Backend Developer Intern, FinTech Solutions",
-  },
-  {
-    text: "Wrote 96 integration tests with pytest, raising the service's pipeline pass rate from 78% to 99%",
-    source: "Backend Developer Intern, FinTech Solutions",
-  },
-  {
-    text: "Tutored 30+ first-year students weekly in Java and data structures; 87% of regular attendees passed with credit",
-    source: "Peer Tutor, UM Programming Club",
-  },
-];
-
-const benefits = [
-  {
-    title: "Get interviews without bluffing",
-    body: "Every tailored bullet links back to something in your profile, so you can defend each line when the interviewer asks.",
-  },
-  {
-    title: "Know what's missing before they ask",
-    body: "Verity lists the job's requirements your profile can't prove yet, in plain words, so you can prepare an honest answer.",
-  },
-  {
-    title: "Never lose track of an application",
-    body: "Each job keeps its tailored resume, cover letter and interview prep, with a follow-up reminder a week after you apply.",
-  },
-];
 
 const steps = [
   {
@@ -93,7 +65,9 @@ export default function Landing() {
       <LandingNav />
       <main id="main" className="flex-1">
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 md:pb-24 md:pt-20 lg:grid lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14">
+        <div className="relative overflow-hidden">
+        <div aria-hidden="true" className="hero-backdrop pointer-events-none absolute inset-0" />
+        <section className="relative mx-auto max-w-6xl px-4 pb-20 pt-12 sm:px-6 md:pb-28 md:pt-20 lg:grid lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-10">
           <div className="max-w-xl">
             <h1 className="text-4xl font-bold leading-[1.1] tracking-tight text-foreground md:text-5xl">
               Every line on your resume, backed by something you did.
@@ -116,9 +90,10 @@ export default function Landing() {
             </p>
           </div>
 
-          {/* The deliverable itself is the hero visual: it assembles once on load */}
-          <HeroSheet bullets={previewBullets} />
+          {/* The product itself is the hero visual, in 3D device frames */}
+          <HeroDevices />
         </section>
+        </div>
 
         {/* Proof: shown by the product itself, nothing invented */}
         <section aria-labelledby="proof" className="border-y border-border bg-surface">
@@ -128,24 +103,8 @@ export default function Landing() {
                 Same facts. Sharper wording. Nothing made up.
               </h2>
             </Reveal>
-            <Reveal delay={0.08} className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
-              <div>
-                <p className="text-sm font-semibold text-muted-foreground">You write in your profile</p>
-                <p className="mt-3 text-foreground">
-                  Backend intern at FinTech Solutions. Wrote the Node.js endpoints for the reconciliation
-                  tool (14 of them). Ops went from about 3 hours of manual matching to 20 minutes a day.
-                </p>
-              </div>
-              <div className="border-l-[3px] border-foreground pl-4">
-                <p className="text-sm font-semibold text-muted-foreground">Verity puts on your resume</p>
-                <p className="mt-3 text-foreground">
-                  Built 14 REST endpoints in Node.js for an internal reconciliation tool, cutting manual
-                  matching work from 3 hours to 20 minutes daily.
-                </p>
-                <p className="source-line">
-                  <FileCheck2 size={14} aria-hidden="true" /> From: Backend Developer Intern
-                </p>
-              </div>
+            <Reveal delay={0.08} className="mt-10">
+              <BeforeAfter />
             </Reveal>
           </div>
         </section>
@@ -154,14 +113,7 @@ export default function Landing() {
           <h2 id="benefits" className="max-w-2xl text-3xl font-bold tracking-tight text-foreground">
             Apply with a resume you can stand behind
           </h2>
-          <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
-            {benefits.map(({ title, body }, i) => (
-              <Reveal key={title} delay={i * 0.06} className="border-t border-border pt-5">
-                <h3 className="text-lg font-semibold text-foreground">{title}</h3>
-                <p className="mt-2 text-muted-foreground">{body}</p>
-              </Reveal>
-            ))}
-          </div>
+          <BentoGrid />
         </section>
 
         <section aria-labelledby="how" className="border-t border-border">
@@ -169,16 +121,7 @@ export default function Landing() {
             <h2 id="how" className="text-3xl font-bold tracking-tight text-foreground">
               How it works
             </h2>
-            <ol className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
-              {steps.map((s, i) => (
-                <Reveal as="li" key={s.title} delay={i * 0.06}>
-                  <h3 className="text-lg font-semibold text-foreground">
-                    <span className="tabular text-muted-foreground">{i + 1}.</span> {s.title}
-                  </h3>
-                  <p className="mt-2 text-muted-foreground">{s.body}</p>
-                </Reveal>
-              ))}
-            </ol>
+            <ScrollSteps steps={steps} />
             <div className="mt-10">
               <PrimaryCta />
             </div>

@@ -14,6 +14,6 @@ export function savedDark(): boolean {
 }
 
 /** Runs in <head> before paint so dark mode never flashes light (and vice versa). */
-export const themeScript = `try{var p=location.pathname.replace(/\/+$/,"")||"/";if(${JSON.stringify(
+export const themeScript = `try{var p=location.pathname.replace(/\\/+$/,"")||"/";if(${JSON.stringify(
   PUBLIC_PATHS
 )}.indexOf(p)<0&&localStorage.getItem("${THEME_KEY}")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
