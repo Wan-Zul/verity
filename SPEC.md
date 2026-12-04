@@ -194,7 +194,7 @@ The app must be usable by this person without help. Whenever a decision is uncle
 - After a full PC reboot, the public URL works again without manual steps within 5 minutes.
 
 **AC7: Demo mode**
-- From the landing page, a first-time visitor reaches a tailored CV result in at most 3 clicks, with no signup and no personal data entered.
+- ~~From the landing page, a first-time visitor reaches a tailored CV result in at most 3 clicks, with no signup and no personal data entered.~~ Dropped 2026-12-04: the landing page no longer links to the demo. The demo stays at `/demo` (no signup, sample data only) for anyone given the link.
 
 **AC8: Real-user test**
 - The real user completes "paste a job ad, get a tailored CV, save it as an application" without help, and says the result is something they would send.

@@ -4,7 +4,7 @@
 
 ### Done
 - [x] README final pass: "Try it" section (demo accounts + the core flow in one paragraph), **How the honesty guard works** (6-point explainer: numbered items, source IDs, deterministic claim scan, gaps-not-fabrications, STAR/letter gates, untrusted input), **The AI model** section (ILMU primary + Ollama fallback + the ONE-module guarantees), tests, AC1–AC8 table, updated repo layout
-- [x] AC1–AC8: AC1–AC4 automated (acceptance tests, mocked provider); AC5 export shape + AC6 reboot config + AC7 demo reachability + AC8 page flow + submission hygiene all checked in `tests/final-checklist.test.ts`; AC5/AC6/AC8 marked manual with exact steps in the README table
+- [x] AC1–AC8: AC1–AC4 automated (acceptance tests, mocked provider); AC5 export shape + AC6 reboot config + AC7 demo page exists + AC8 page flow + submission hygiene all checked in `tests/final-checklist.test.ts`; AC5/AC6/AC8 marked manual with exact steps in the README table
 - [x] Secrets & real-data audit: `.env` not tracked; git-history scan clean (only the README's `eyJ...` placeholder example matched); test_data contains only the documented fake sample persona; CHANGE-ME placeholders confirmed in .env.example; demo seed credentials documented as intentional
 - [x] `docker compose config` valid (all services `restart: unless-stopped`, healthcheck gating)
 - [x] Final verification: build clean, **53/53 tests**, all 9 routes serving (health 403 for anonymous = role enforcement), backup script previously tested live
@@ -13,7 +13,7 @@
 - AC1 ✅ automated · AC2 ✅ automated · AC3 ✅ automated · AC4 ✅ automated (+ live)
 - AC5 ⚙️ manual (Export as PDF → print view, selectable text — navy/gold template)
 - AC6 ⚙️ manual (reboot PC with Docker Desktop auto-start; all services restart)
-- AC7 ✅ landing → Try the demo = 2 clicks, no signup
+- AC7 dropped (2026-12-04): the landing page no longer links to the demo; /demo still works by direct link, no signup
 - AC8 ⚙️ manual (run the flow with the real user)
 
 ## Remaining before submission (all on you)

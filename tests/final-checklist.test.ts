@@ -1,7 +1,7 @@
 // AC1–AC8 final checklist: automated where practical.
 // AC1, AC2, AC3, AC4 are already covered by the main test suite; this file
 // documents and checks the remaining verifiable bits (AC5 export shape,
-// AC7 demo ≤3 clicks, AC6 reboot config) and prints a summary.
+// AC7 demo page exists, AC6 reboot config) and prints a summary.
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
@@ -36,9 +36,10 @@ describe("AC6: resilience after reboot", () => {
 });
 
 describe("AC7: demo mode reachability", () => {
-  it("the landing page links directly to the demo", () => {
-    const landing = readFileSync(join(root, "src/app/page.tsx"), "utf-8");
-    expect(landing).toContain('href="/demo"');
+  // Dropped from the landing page on 2026-12-04 by the owner's decision; the
+  // /demo route itself still exists and stays reachable by direct link.
+  it("the demo page still exists", () => {
+    expect(existsSync(join(root, "src/app/(app)/demo/page.tsx"))).toBe(true);
   });
   it("the demo API uses only built-in sample data (no personal data)", () => {
     const route = readFileSync(join(root, "src/app/api/demo/tailor/route.ts"), "utf-8");

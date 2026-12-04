@@ -9,8 +9,7 @@ import { ScrollSteps } from "@/components/landing/ScrollSteps";
 
 export const metadata = { title: "Verity: every line on your resume, backed by something you did" };
 
-// The page has one goal: sign up. Every section ends in the same primary CTA;
-// the demo is the quieter secondary route.
+// The page has one goal: sign up. Every section ends in the same primary CTA.
 const SIGNUP_CTA = "Create my profile";
 
 const steps = [
@@ -76,18 +75,10 @@ export default function Landing() {
               For students and fresh graduates. Tell your story once, and Verity tailors it to each job
               ad, links every bullet to your real experience, and tracks every application.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <div className="mt-8">
               <PrimaryCta />
-              <Link
-                href="/demo"
-                className="focus-ring inline-flex min-h-[44px] items-center justify-center rounded-lg font-semibold text-foreground underline decoration-accent decoration-2 underline-offset-4 hover:decoration-foreground"
-              >
-                Try the demo first
-              </Link>
             </div>
-            <p className="mt-6 text-sm text-muted-foreground">
-              The demo needs no account. You can delete your data at any time.
-            </p>
+            <p className="mt-6 text-sm text-muted-foreground">You can delete your data at any time.</p>
           </div>
 
           {/* The product itself is the hero visual, in 3D device frames */}
@@ -173,9 +164,6 @@ export default function Landing() {
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <Link href="/login" className="focus-ring rounded text-muted-foreground hover:text-foreground">
               Log in
-            </Link>
-            <Link href="/demo" className="focus-ring rounded text-muted-foreground hover:text-foreground">
-              Demo
             </Link>
             <Link href="/settings" className="focus-ring rounded text-muted-foreground hover:text-foreground">
               Delete my data
